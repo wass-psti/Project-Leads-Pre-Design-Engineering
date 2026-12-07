@@ -83,13 +83,13 @@ const stages = [
 ] as const;
 
 const leadTypes = [
-  { key: "project", label: "Project", sortOrder: 10, requiredFields: [], defaultChecklist: ["Confirm design objectives", "Confirm scope in and out", "Capture site conditions", "Confirm target timeline"] },
-  { key: "quotation_request", label: "Quotation request", sortOrder: 20, requiredFields: [], defaultChecklist: ["Confirm requested scope", "Confirm quotation deadline", "Confirm quote currency"] },
-  { key: "technical_support", label: "Technical support", sortOrder: 30, requiredFields: [], defaultChecklist: ["Capture reported issue", "Identify affected equipment", "Confirm site and contact"] },
-  { key: "service", label: "Service", sortOrder: 40, requiredFields: [], defaultChecklist: ["Confirm requested service", "Confirm site access", "Agree service schedule"] },
-  { key: "site_visit", label: "Site visit", sortOrder: 50, requiredFields: [], defaultChecklist: ["Confirm visit date and site contact", "Prepare visit checklist", "Record findings"] },
-  { key: "pre_bid", label: "Pre-bid", sortOrder: 60, requiredFields: [], defaultChecklist: ["Record tender reference", "Confirm submission deadline", "Collect bid documents"] },
-  { key: "telemarketing", label: "Telemarketing", sortOrder: 70, requiredFields: [], defaultChecklist: ["Record contact and organization", "Record call outcome", "Schedule follow-up"] }
+  { key: "project", label: "Project", sortOrder: 10, requiredFields: [] },
+  { key: "quotation_request", label: "Quotation request", sortOrder: 20, requiredFields: [] },
+  { key: "technical_support", label: "Technical support", sortOrder: 30, requiredFields: [] },
+  { key: "service", label: "Service", sortOrder: 40, requiredFields: [] },
+  { key: "site_visit", label: "Site visit", sortOrder: 50, requiredFields: [] },
+  { key: "pre_bid", label: "Pre-bid", sortOrder: 60, requiredFields: [] },
+  { key: "telemarketing", label: "Telemarketing", sortOrder: 70, requiredFields: [] }
 ];
 
 const currencies = [

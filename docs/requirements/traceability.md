@@ -8,7 +8,7 @@
 | M4 — Backend | NestJS modules, health endpoint and OpenAPI 3.1 generator | API build and OpenAPI generation |
 | M5 — Database | `packages/database/prisma/schema.prisma` | Prisma schema validation and client generation |
 | M6 — Migrations | Generated baseline migration committed by bootstrap workflow | Fresh PostgreSQL 16 replay, repeat deploy and drift check |
-| M7 — Configuration | `prisma/seed.ts` | Idempotent seed counts, global settings and role matrix tests |
+| M7 — Configuration | `prisma/seed.ts` | Idempotent role, stage, lead type, source, currency and global-setting seed tests; unspecified type-specific checklists/required fields explicitly deferred |
 | M8 — Financial foundation | `packages/domain/src/pricing.ts` | Decimal pricing and FX golden tests |
 | M9 — Data integrity | Foreign keys, unique indexes and version columns | PostgreSQL FK, uniqueness and concurrent optimistic-version tests |
 | M10 — Quality | GitHub Actions workflow | Typecheck, lint, tests and production build |

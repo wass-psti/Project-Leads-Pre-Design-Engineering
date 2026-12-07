@@ -10,14 +10,13 @@ async function generateOpenApiDocument() {
   app.setGlobalPrefix("api/v1");
 
   const config = new DocumentBuilder()
+    .setOpenAPIVersion("3.1.0")
     .setTitle("Project Leads Pre-Design Engineering API")
     .setDescription("Versioned REST API for the Project Leads application.")
     .setVersion("1.0.0")
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  document.openapi = "3.1.0";
-
   const healthPath = document.paths["/api/v1/health"];
   const healthSchema = document.components?.schemas?.HealthResponseDto;
 

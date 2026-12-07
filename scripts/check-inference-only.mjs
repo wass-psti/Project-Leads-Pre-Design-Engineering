@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const workspaceRoots = ["apps", "packages", ".github/workflows"];
+const workspaceRoots = ["apps", "packages", "scripts", ".github/workflows"];
 const sourceExtensions = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs", ".py", ".sh", ".yml", ".yaml"]);
 const forbiddenPackages = [
   "tensorflow",
@@ -63,7 +63,7 @@ for (const root of workspaceRoots) {
   try {
     const paths = await walk(root);
     manifestPaths.push(...paths.filter((path) => path.endsWith("package.json")));
-    sourcePaths.push(...paths.filter((path) => sourceExtensions.has(path.slice(path.lastIndexOf(".")).toLowerCase())));
+    sourcePaths.push(...paths.filter((path) => path !== "scripts/check-inference-only.mjs" && sourceExtensions.has(path.slice(path.lastIndexOf(".")).toLowerCase())));
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") continue;
     throw error;
