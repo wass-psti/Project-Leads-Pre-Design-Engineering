@@ -61,6 +61,7 @@ export class HandoverService {
     const blockers: string[] = [];
     if (lead.stage.key!=="po_received") blockers.push("Lead must be at PO received.");
     if (orders.length!==1) blockers.push("Exactly one active purchase order is needed for handover.");
+    if (!definitions.length) blockers.push("Handover checklist definitions are unavailable.");
     const order=orders[0];
     if (order && (!quotes.some(quote=>quote.id===order.quoteId)||order.varianceVsQuote===null||(!order.varianceVsQuote.isZero()&&!order.note?.trim()))) blockers.push("Reconcile the purchase order against an accepted quotation.");
     if (!order?.receivedFileId||!attachments.some(row=>row.fileId===order.receivedFileId)) blockers.push("Associate a scanned purchase order document.");
@@ -69,6 +70,7 @@ export class HandoverService {
     const editable=access.commercial&&!!access.actor&&lead.stage.key==="po_received"&&!handover?.completedAt;
     return {leadVersion:lead.version,stageKey:lead.stage.key,editable,quotes:quotes.map(row=>({...row,grandTotal:row.grandTotal.toString()})),
       orders:orders.map(row=>({...row,amount:row.amount.toString(),varianceVsQuote:row.varianceVsQuote?.toString()??null,
+        convertedAmount:row.varianceVsQuote===null?null:quotes.find(quote=>quote.id===row.quoteId)?.grandTotal.plus(row.varianceVsQuote).toString()??null,
         attachmentId:attachments.find(file=>file.fileId===row.receivedFileId)?.id??null})),
       handover:handover?{id:handover.id,projectManagerId:handover.projectManagerId,completedAt:handover.completedAt,projectCode:handover.projectCode}:null,
       checklist,managers,currencies,attachments:attachments.map(row=>({id:row.id,filename:row.file.originalName,version:row.fileVersion,checksum:row.file.checksum,scannedAt:row.file.scannedAt})),blockers};
@@ -90,7 +92,7 @@ export class HandoverService {
       if (!currency) throw new BadRequestException("Select an active purchase order currency.");
       let variance: ReturnType<typeof purchaseOrderVariance>;
       try {
-        variance=purchaseOrderVariance({amount:input.amount,currencyCode:input.currencyCode,quoteGrandTotal:quote.grandTotal.toFixed(4),quoteCurrencyCode:quote.currencyCode,fxSnapshot:quote.fxSnapshot,note:input.note});
+        variance=purchaseOrderVariance({amount:input.amount,currencyCode:input.currencyCode,quoteGrandTotal:quote.grandTotal.toFixed(4),quoteCurrencyCode:quote.currencyCode,fxSnapshot:quote.fxSnapshot,note:input.note??null});
       } catch(reason) { throw new BadRequestException(reason instanceof Error?reason.message:"Purchase order reconciliation failed."); }
       if (!variance.ready) throw new BadRequestException("A variance note is required for a nonzero difference.");
       let receivedFileId: string|null=null;
@@ -142,7 +144,7 @@ export class HandoverService {
         const orders=await tx.purchaseOrder.findMany({where:{leadId,archivedAt:null}});
         if(orders.length!==1||orders[0]?.varianceVsQuote===null||!orders[0]?.receivedFileId)throw new BadRequestException("Record and reconcile a scanned purchase order first.");
         const order=orders[0]!;
-        if(input.isComplete&&(!await tx.quote.findFirst({where:{id:order.quoteId??"",leadId,status:"ACCEPTED",archivedAt:null}})||!await tx.attachment.findFirst({where:{...documentWhere(leadId),fileId:order.receivedFileId!}})))throw new BadRequestException("Accepted quotation or scanned purchase order document unavailable.");
+        if(input.isComplete&&(!order.quoteId||!await tx.quote.findFirst({where:{id:order.quoteId,leadId,status:"ACCEPTED",archivedAt:null}})||!await tx.attachment.findFirst({where:{...documentWhere(leadId),fileId:order.receivedFileId!}})))throw new BadRequestException("Accepted quotation or scanned purchase order document unavailable.");
         await tx.purchaseOrder.update({where:{id:order.id},data:{verifiedById:input.isComplete?actor:null,verifiedAt:input.isComplete?now:null,version:{increment:1},updatedById:actor}});
       }
       await tx.handoverChecklistItem.update({where:{handoverId_definitionId:{handoverId:row.id,definitionId}},data:{isComplete:input.isComplete,completedById:input.isComplete?actor:null,completedAt:input.isComplete?now:null,notes:input.notes?.trim()||null,version:{increment:1},updatedById:actor}});
