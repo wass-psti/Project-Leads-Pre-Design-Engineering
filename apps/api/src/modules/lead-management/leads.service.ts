@@ -400,7 +400,7 @@ export class LeadsService {
             userId: assignee.userId,
             roleOnLead: assignee.roleOnLead
           }))
-        }
+        } as Prisma.InputJsonValue
       });
 
       return this.getLeadWithinTransaction(tx, lead.id);
@@ -515,27 +515,28 @@ export class LeadsService {
         }
       }
 
+      const updateData: Prisma.LeadUncheckedUpdateManyInput = {
+        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(input.clientId !== undefined ? { clientId: input.clientId } : {}),
+        ...(type ? { typeId: type.id } : {}),
+        ...(source ? { sourceId: source.id } : {}),
+        ...(input.contactId !== undefined || clientChanged ? { contactId: effectiveContactId } : {}),
+        ...(input.siteId !== undefined || clientChanged ? { siteId: effectiveSiteId } : {}),
+        ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
+        ...(input.designObjectives !== undefined ? { designObjectives: input.designObjectives?.trim() || null } : {}),
+        ...(input.dueDate !== undefined ? { dueDate: dateOrNull(input.dueDate) } : {}),
+        ...(input.timelineStart !== undefined ? { timelineStart: dateOrNull(input.timelineStart) } : {}),
+        ...(input.timelineEnd !== undefined ? { timelineEnd: dateOrNull(input.timelineEnd) } : {}),
+        ...(input.scopeIn !== undefined ? { scopeIn: input.scopeIn?.trim() || null } : {}),
+        ...(input.scopeOut !== undefined ? { scopeOut: input.scopeOut?.trim() || null } : {}),
+        ...(input.standards !== undefined ? { standards: input.standards?.trim() || null } : {}),
+        ...(input.priority !== undefined ? { priority: input.priority } : {}),
+        updatedById: actor,
+        version: { increment: 1 }
+      };
       const result = await tx.lead.updateMany({
         where: { id, version: input.version, archivedAt: null },
-        data: {
-          ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-          ...(input.clientId !== undefined ? { clientId: input.clientId } : {}),
-          ...(type ? { typeId: type.id } : {}),
-          ...(source ? { sourceId: source.id } : {}),
-          ...(input.contactId !== undefined || clientChanged ? { contactId: effectiveContactId } : {}),
-          ...(input.siteId !== undefined || clientChanged ? { siteId: effectiveSiteId } : {}),
-          ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
-          ...(input.designObjectives !== undefined ? { designObjectives: input.designObjectives?.trim() || null } : {}),
-          ...(input.dueDate !== undefined ? { dueDate: dateOrNull(input.dueDate) } : {}),
-          ...(input.timelineStart !== undefined ? { timelineStart: dateOrNull(input.timelineStart) } : {}),
-          ...(input.timelineEnd !== undefined ? { timelineEnd: dateOrNull(input.timelineEnd) } : {}),
-          ...(input.scopeIn !== undefined ? { scopeIn: input.scopeIn?.trim() || null } : {}),
-          ...(input.scopeOut !== undefined ? { scopeOut: input.scopeOut?.trim() || null } : {}),
-          ...(input.standards !== undefined ? { standards: input.standards?.trim() || null } : {}),
-          ...(input.priority !== undefined ? { priority: input.priority } : {}),
-          updatedById: actor,
-          version: { increment: 1 }
-        }
+        data: updateData
       });
 
       if (!result.count) {
@@ -667,7 +668,7 @@ export class LeadsService {
             roleOnLead: assignee.roleOnLead
           })),
           reason: input.reason ?? null
-        }
+        } as Prisma.InputJsonValue
       });
       return this.getLeadWithinTransaction(tx, id);
     });
@@ -759,21 +760,24 @@ export class LeadsService {
         });
       }
 
+      const stageUpdateData: Prisma.LeadUncheckedUpdateManyInput = {
+        stageId: target.id,
+        ...(target.key === "stuck" ? {
+          stuckReason: input.stuckReason?.trim() ?? "",
+          stuckOwnerId: input.stuckOwnerId ?? ""
+        } : {}),
+        ...(target.key === "lost" ? { lostReasonId: input.lostReasonId ?? "" } : {}),
+        updatedById: actor,
+        version: { increment: 1 }
+      };
       const stageUpdate = await tx.lead.updateMany({
         where: { id, version: input.version, archivedAt: null },
-        data: {
-          stageId: target.id,
-          ...(target.key === "stuck"
-            ? { stuckReason: input.stuckReason!.trim(), stuckOwnerId: input.stuckOwnerId! }
-            : {}),
-          ...(target.key === "lost" ? { lostReasonId: input.lostReasonId! } : {}),
-          updatedById: actor,
-          version: { increment: 1 }
-        }
+        data: stageUpdateData
       });
       if (stageUpdate.count !== 1) {
         throw new ConflictException("Someone else changed this lead's stage. Reload the lead before changing it.");
       }
+      const stageReason = input.reason?.trim() || (target.key === "stuck" ? input.stuckReason?.trim() : undefined) || null;
       await tx.stageHistory.create({
         data: {
           leadId: id,
@@ -781,7 +785,7 @@ export class LeadsService {
           toStageId: target.id,
           changedById: actor,
           createdById: actor,
-          reason: input.reason?.trim() || (target.key === "stuck" ? input.stuckReason?.trim() : null) || null
+          reason: stageReason
         }
       });
       await writeAudit(tx, {
@@ -835,14 +839,15 @@ export class LeadsService {
 
     for (const item of input.items) {
       try {
-        const updated = await this.changeStage(item.leadId, {
+        const changeInput: ChangeLeadStageDto = {
           version: item.version,
           stageKey: input.stageKey,
-          ...(input.reason !== undefined ? { reason: input.reason } : {}),
-          ...(input.stuckReason !== undefined ? { stuckReason: input.stuckReason } : {}),
-          ...(input.stuckOwnerId !== undefined ? { stuckOwnerId: input.stuckOwnerId } : {}),
-          ...(input.lostReasonId !== undefined ? { lostReasonId: input.lostReasonId } : {})
-        }, actorId);
+          reason: input.reason ?? "",
+          stuckReason: input.stuckReason ?? "",
+          ...(input.stuckOwnerId ? { stuckOwnerId: input.stuckOwnerId } : {}),
+          ...(input.lostReasonId ? { lostReasonId: input.lostReasonId } : {})
+        };
+        const updated = await this.changeStage(item.leadId, changeInput, actorId);
         results.push({ leadId: item.leadId, leadNo: updated.leadNo, status: "updated" });
       } catch (error) {
         results.push({ leadId: item.leadId, status: "failed", ...this.bulkFailure(error) });
