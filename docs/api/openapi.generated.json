@@ -1015,6 +1015,222 @@
           "Lead configuration"
         ]
       }
+    },
+    "/api/v1/leads/{leadId}/engineering": {
+      "get": {
+        "operationId": "EngineeringController_getWorkspace",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Engineering workspace"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/engineering/brief": {
+      "patch": {
+        "operationId": "EngineeringController_saveBrief",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Engineering workspace"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/engineering/template": {
+      "post": {
+        "operationId": "EngineeringController_applyTemplate",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Engineering workspace"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/engineering/register": {
+      "post": {
+        "operationId": "EngineeringController_createRegister",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Engineering workspace"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/engineering/register/{id}": {
+      "patch": {
+        "operationId": "EngineeringController_updateRegister",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Engineering workspace"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/engineering/site-visits": {
+      "post": {
+        "operationId": "EngineeringController_createVisit",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Engineering workspace"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/engineering/site-visits/{id}": {
+      "patch": {
+        "operationId": "EngineeringController_updateVisit",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Engineering workspace"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/engineering/deliverables": {
+      "post": {
+        "operationId": "EngineeringController_createDeliverable",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Engineering workspace"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/engineering/deliverables/{id}": {
+      "patch": {
+        "operationId": "EngineeringController_updateDeliverable",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Engineering workspace"
+        ]
+      }
     }
   },
   "info": {

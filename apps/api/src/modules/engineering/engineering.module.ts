@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
+import { EngineeringController } from "./engineering.controller.js";
+import { EngineeringService } from "./engineering.service.js";
 
-// Module boundaries E–F: Engineering workspace and BOQ.
-@Module({})
+@Module({ controllers: [EngineeringController], providers: [EngineeringService] })
 export class EngineeringModule {}

@@ -192,6 +192,108 @@ const units = [
   { code: "m", label: "Meter", aliases: ["m", "meter", "meters"] }
 ] as const;
 
+// FR-E2: initial editable discipline-template defaults.
+const disciplineTemplates = [
+  {
+    "key": "vfd_panel",
+    "label": "VFD panel",
+    "scopeQuestions": [
+      "What motor power and supply voltage are required?",
+      "What speed range and overload duty are required?",
+      "What enclosure, cooling and protection are required?"
+    ],
+    "defaultSections": [
+      "Drive and protection",
+      "Panel and cooling",
+      "Controls and wiring"
+    ]
+  },
+  {
+    "key": "plc_upgrade",
+    "label": "PLC upgrade",
+    "scopeQuestions": [
+      "What existing PLC and I/O must be migrated?",
+      "What downtime and cutover window are available?",
+      "Which networks and safety interlocks must be retained?"
+    ],
+    "defaultSections": [
+      "PLC and I/O",
+      "Communications",
+      "Panel and installation"
+    ]
+  },
+  {
+    "key": "scada_monitoring",
+    "label": "SCADA / monitoring",
+    "scopeQuestions": [
+      "Which tags, alarms and trends are required?",
+      "What historian and reporting retention are needed?",
+      "Which protocols and remote access interfaces are required?"
+    ],
+    "defaultSections": [
+      "SCADA software",
+      "Servers and networking",
+      "Integration"
+    ]
+  },
+  {
+    "key": "flow_metering",
+    "label": "Flow metering",
+    "scopeQuestions": [
+      "What fluid, flow range and pipe size are expected?",
+      "What pressure, temperature and accuracy are required?",
+      "What installation and output interfaces are available?"
+    ],
+    "defaultSections": [
+      "Flow instruments",
+      "Process fittings",
+      "Signal and power"
+    ]
+  },
+  {
+    "key": "level_instrumentation",
+    "label": "Level instrumentation",
+    "scopeQuestions": [
+      "What vessel geometry and medium are involved?",
+      "What measurement range and accuracy are required?",
+      "What environmental and process constraints apply?"
+    ],
+    "defaultSections": [
+      "Level instruments",
+      "Mounting accessories",
+      "Signal and power"
+    ]
+  },
+  {
+    "key": "fiber_optic",
+    "label": "Fiber optic",
+    "scopeQuestions": [
+      "What link distances and topology are required?",
+      "What fiber type, termination and link budget apply?",
+      "What cable routing and protection are available?"
+    ],
+    "defaultSections": [
+      "Fiber cable",
+      "Termination and patching",
+      "Network equipment"
+    ]
+  },
+  {
+    "key": "bms",
+    "label": "BMS",
+    "scopeQuestions": [
+      "Which building systems and points must be monitored?",
+      "What controller protocols and integrations are required?",
+      "What sequences, alarms and graphics are required?"
+    ],
+    "defaultSections": [
+      "BMS controllers",
+      "Sensors and actuators",
+      "Network and software"
+    ]
+  }
+];
+
 const seedEffectiveFrom = new Date("2026-12-07T00:00:00.000Z");
 
 async function seed() {
@@ -209,6 +311,7 @@ async function seed() {
       await tx.currency.createMany({ data: currencies.map((currency) => ({ ...currency })), skipDuplicates: true });
       await tx.stageDefinition.createMany({ data: stages.map((stage) => ({ ...stage })), skipDuplicates: true });
       await tx.leadTypeDefinition.createMany({ data: leadTypes, skipDuplicates: true });
+      await tx.disciplineTemplate.createMany({ data: disciplineTemplates, skipDuplicates: true });
       await tx.lostReason.createMany({ data: lostReasons, skipDuplicates: true });
       await tx.leadSourceDefinition.createMany({
         data: leadSources.map((source) => ({ ...source, isActive: true })),
