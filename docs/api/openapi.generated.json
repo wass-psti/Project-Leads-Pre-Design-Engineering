@@ -3397,6 +3397,54 @@
           "Document libraries"
         ]
       }
+    },
+    "/api/v1/leads/{leadId}/timeline": {
+      "get": {
+        "operationId": "TimelineController_list",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Lead timeline"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/timeline/ics": {
+      "get": {
+        "operationId": "TimelineController_export",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Lead timeline"
+        ]
+      }
     }
   },
   "info": {

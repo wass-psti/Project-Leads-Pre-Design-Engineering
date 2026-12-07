@@ -1087,6 +1087,7 @@ model Task {
   description     String?
   assignedToId    String?    @db.Uuid
   dueDate         DateTime?  @db.Date
+  startDate       DateTime?  @db.Date
   status          TaskStatus @default(OPEN)
   parentTaskId    String?    @db.Uuid
   dependsOnTaskId String?    @db.Uuid

@@ -23,6 +23,7 @@ export class TaskDto {
  @IsOptional() @IsString() @MaxLength(20000) description?:string|null;
  @IsOptional() @IsUUID() assignedToId?:string|null;
  @IsOptional() @IsDateString({strict:true}) dueDate?:string|null;
+ @IsOptional() @IsDateString({strict:true}) startDate?:string|null;
  @IsIn(["OPEN","IN_PROGRESS","BLOCKED","DONE","CANCELLED"]) status!:"OPEN"|"IN_PROGRESS"|"BLOCKED"|"DONE"|"CANCELLED";
  @IsOptional() @IsUUID() parentTaskId?:string|null;
  @IsOptional() @IsUUID() dependsOnTaskId?:string|null;

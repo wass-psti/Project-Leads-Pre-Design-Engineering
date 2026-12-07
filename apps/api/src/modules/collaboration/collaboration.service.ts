@@ -125,7 +125,10 @@ export class CollaborationService {
    const pending=[link],seen=new Set<string>();
    while(pending.length){const current=pending.pop()!;if(current===id)throw new BadRequestException("Circular task relationship.");if(seen.has(current))continue;seen.add(current);const row=map.get(current);if(row?.parentTaskId)pending.push(row.parentTaskId);if(row?.dependsOnTaskId)pending.push(row.dependsOnTaskId);}
   }
-  return {title:required(input.title),description:input.description??null,assignedToId:input.assignedToId??null,dueDate:input.dueDate?new Date(input.dueDate.slice(0,10)+"T00:00:00Z"):null,status:input.status,parentTaskId:input.parentTaskId??null,dependsOnTaskId:input.dependsOnTaskId??null};
+  const startDate=input.startDate?new Date(input.startDate.slice(0,10)+"T00:00:00Z"):null;
+  const dueDate=input.dueDate?new Date(input.dueDate.slice(0,10)+"T00:00:00Z"):null;
+  if(startDate&&dueDate&&startDate>dueDate)throw new BadRequestException("Task start must not follow its due date.");
+  return {title:required(input.title),description:input.description??null,assignedToId:input.assignedToId??null,startDate,dueDate,status:input.status,parentTaskId:input.parentTaskId??null,dependsOnTaskId:input.dependsOnTaskId??null};
  }
  async saveTask(leadId:string,input:TaskDto,actorId?:string,id?:string,version?:number){
   return this.database.prisma.$transaction(async tx=>{

@@ -1,6 +1,6 @@
 import { createHash,randomUUID } from "node:crypto";
 import { BadRequestException,ConflictException,Injectable,Logger,NotFoundException } from "@nestjs/common";
-import type { Prisma,AttachmentKind } from "@plpde/database";
+import type { Prisma } from "@plpde/database";
 import { DatabaseService } from "../../database/database.module.js";
 import { resolveActor,writeAudit } from "../lead-management/shared.js";
 import { PhotoScanner } from "../engineering/photo-scanner.js";
@@ -9,6 +9,7 @@ import type { PhotoUpload } from "../engineering/site-photos.service.js";
 
 export const documentLimit=5*1024*1024;
 const kinds=["DATASHEET","DRAWING","QUOTATION","PHOTO","CORRESPONDENCE","OTHER"] as const;
+type AttachmentKind=typeof kinds[number];
 const types=["lead","client","supplier","product","post"] as const;
 type Owner=typeof types[number];
 const include={file:{select:{id:true,originalName:true,mimeType:true,sizeBytes:true,checksum:true,scannedAt:true,storageKey:true}}} satisfies Prisma.AttachmentInclude;
