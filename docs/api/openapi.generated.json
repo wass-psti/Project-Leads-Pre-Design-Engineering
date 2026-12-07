@@ -2951,14 +2951,6 @@
         "operationId": "CollaborationController_activity",
         "parameters": [
           {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "x-actor-id",
             "in": "header",
             "description": "Optional active team member ID used for audit attribution.",

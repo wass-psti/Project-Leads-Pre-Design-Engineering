@@ -1,0 +1,75 @@
+import { ValidationPipe } from "@nestjs/common";
+import type { INestApplication } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { afterAll,beforeAll,describe,expect,it } from "vitest";
+import { AppModule } from "../../app.module.js";
+import { DatabaseService } from "../../database/database.module.js";
+type Data=Record<string,unknown>;
+const record=(value:unknown)=>value as Data;
+const rows=(value:unknown)=>value as Data[];
+const enabled=process.env.CI==="true"&&Boolean(process.env.DATABASE_URL);
+describe.skipIf(!enabled)("CP-PL-PDE-01G collaboration foundation",()=>{
+ let app:INestApplication,db:DatabaseService,base="",author="",member="",leadId="",otherLead="",activity="",tasks="",root:Data={},reply:Data={},parent:Data={},child:Data={};
+ async function send(path:string,method="GET",data?:Data,status=200,actor=author){
+  const response=await fetch(base+path,{method,headers:{...(data?{"content-type":"application/json"}:{}),...(actor?{"x-actor-id":actor}:{})},...(data?{body:JSON.stringify(data)}:{})});
+  const value:unknown=await response.json();expect(response.status,JSON.stringify(value)).toBe(status);return value;
+ }
+ beforeAll(async()=>{
+  const url=new URL(process.env.DATABASE_URL??"");if(!["localhost","127.0.0.1"].includes(url.hostname)||url.pathname!=="/plpde")throw new Error("Collaboration acceptance requires disposable CI.");
+  app=await NestFactory.create(AppModule,{logger:false});app.setGlobalPrefix("api/v1");app.useGlobalPipes(new ValidationPipe({transform:true,whitelist:true,forbidNonWhitelisted:true}));await app.listen(0,"127.0.0.1");base=await app.getUrl()+"/api/v1";db=app.get(DatabaseService);
+  async function user(roleKey:string){return String(record(await send("/users","POST",{name:"Collaboration "+roleKey,email:"collaboration-"+crypto.randomUUID()+"@example.test",roleKey},201)).id);}
+  author=await user("admin");member=await user("engineer");
+  const client=record(await send("/clients","POST",{name:"Collaboration client "+crypto.randomUUID(),preferredCurrencyCode:"PHP"},201));
+  async function lead(name:string){return String(record(await send("/leads","POST",{name,clientId:client.id,typeKey:"project",sourceKey:"email",assignees:[{userId:author,roleOnLead:"lead engineer"},{userId:member,roleOnLead:"contributor"}],designObjectives:"PLC upgrade"},201)).id);}
+  leadId=await lead("Collaboration primary");otherLead=await lead("Collaboration secondary");activity="/leads/"+leadId+"/activity";tasks="/leads/"+leadId+"/work-tasks";
+ },30000);
+ afterAll(async()=>{if(app)await app.close();});
+ it("creates threads, deduplicated everyone mentions, replies and Unicode search",async()=>{
+  root=record(await send(activity,"POST",{body:"Hulat sa panel dimensions",mentionIds:[member,member],everyone:true,languageHint:"ceb"},201));
+  expect(rows(root.mentions)).toHaveLength(2);
+  const inbox=record(await send("/collaboration/notifications","GET",undefined,200,member));expect(rows(inbox.items).filter(row=>row.entityId===root.id&&row.type==="mention")).toHaveLength(1);
+  reply=record(await send(activity,"POST",{body:"Awaiting client confirmation",parentPostId:root.id},201,member));
+  expect(reply.parentPostId).toBe(root.id);
+  await send("/leads/"+otherLead+"/activity","POST",{body:"Cross-lead reply",parentPostId:root.id},404,member);
+  const search=record(await send(activity+"?q=AWAITING"));expect(rows(search.posts).map(row=>row.id)).toEqual([root.id,reply.id]);
+  const ceb=record(await send(activity+"?q=hulat"));expect(rows(ceb.posts).map(row=>row.id)).toContain(root.id);
+  expect(rows(record(await send("/collaboration/notifications")).items).filter(row=>row.entityId===reply.id&&row.type==="reply")).toHaveLength(1);
+ });
+ it("enforces edit window, optimistic edit versions, persistent pin and idempotent reactions",async()=>{
+  const version=root.version;root=record(await send(activity+"/"+root.id,"PATCH",{body:"Hulat sa updated panel dimensions",version},200));expect(root.editedAt).toBeTruthy();
+  await send(activity+"/"+root.id,"PATCH",{body:"Stale",version},409);
+  await send(activity+"/"+root.id,"PATCH",{body:"Other author",version:root.version},409,member);
+  await send(activity+"/"+root.id+"/reaction","POST",{emoji:"like",active:true},201,member);
+  const reacted=record(await send(activity+"/"+root.id+"/reaction","POST",{emoji:"like",active:true},201,member));expect(rows(reacted.reactions)).toHaveLength(1);
+  root=record(await send(activity+"/"+root.id+"/pin","POST",{version:root.version,pinned:true},201));expect(root.pinned).toBe(true);
+  await db.prisma.post.update({where:{id:String(root.id)},data:{createdAt:new Date(Date.now()-16*60000)}});
+  await send(activity+"/"+root.id,"PATCH",{body:"Too late",version:root.version},409);
+  const count=await db.prisma.post.count({where:{leadId}});const summary=record(await send(activity+"/"+root.id+"/summary"));expect(summary.label).toMatch(/Assistive/);expect(summary.blockers).toEqual(["Hulat sa updated panel dimensions","Awaiting client confirmation"]);expect(await db.prisma.post.count({where:{leadId}})).toBe(count);
+ });
+ it("converts a post once, creates subtasks and rejects cross-lead or cyclic relationships",async()=>{
+  parent=record(await send(tasks,"POST",{title:"Confirm dimensions",description:"Customer input",assignedToId:member,dueDate:"2020-01-01",status:"OPEN",sourcePostId:root.id},201));
+  expect(parent.sourcePostId).toBe(root.id);
+  await send(tasks,"POST",{title:"Duplicate conversion",status:"OPEN",sourcePostId:root.id},409);
+  child=record(await send(tasks,"POST",{title:"Panel review",status:"OPEN",parentTaskId:parent.id,dependsOnTaskId:parent.id},201));
+  await send(tasks+"/"+parent.id,"PATCH",{title:"Confirm dimensions",status:"OPEN",version:parent.version,dependsOnTaskId:child.id},400);
+  await send("/leads/"+otherLead+"/work-tasks","POST",{title:"Cross lead",status:"OPEN",parentTaskId:parent.id},400);
+  const workload=rows(await send("/collaboration/workload","GET",undefined,200,member));expect(workload.find(row=>row.id===parent.id)).toMatchObject({overdue:true});
+ });
+ it("preserves checklist behavior, completion, source association and assignment read-state",async()=>{
+  const inbox=record(await send("/collaboration/notifications","GET",undefined,200,member));const assigned=rows(inbox.items).find(row=>row.entityId===parent.id&&row.type==="assignment")!;expect(assigned).toBeTruthy();
+  const read=record(await send("/collaboration/notifications/"+assigned.id,"PATCH",{read:true},200,member));expect(rows(read.items).find(row=>row.id===assigned.id)?.readAt).toBeTruthy();
+  await send("/collaboration/notifications/"+assigned.id,"PATCH",{read:false},404,author);
+  const unread=record(await send("/collaboration/notifications/"+assigned.id,"PATCH",{read:false},200,member));expect(rows(unread.items).find(row=>row.id===assigned.id)?.readAt).toBeNull();
+  const done=record(await send("/leads/"+leadId+"/tasks/"+parent.id,"PATCH",{version:parent.version,status:"DONE"}));expect(done.status).toBe("DONE");
+  const stored=await db.prisma.task.findUniqueOrThrow({where:{id:String(parent.id)}});expect(stored.completedAt).toBeTruthy();expect(stored.sourcePostId).toBe(root.id);
+  expect(rows(await send("/collaboration/workload","GET",undefined,200,member)).some(row=>row.id===parent.id)).toBe(false);
+ });
+ it("honors notification preferences and projects stage changes without duplicate posts",async()=>{
+  await send("/collaboration/notifications/preferences","PATCH",{mention:false,reply:true,assignment:true,stage:true,due:true},200,member);
+  const post=record(await send(activity,"POST",{body:"Muted mention",mentionIds:[member]},201));expect(await db.prisma.notification.count({where:{entityId:String(post.id),userId:member}})).toBe(0);
+  const lead=record(await send("/leads/"+leadId));await send("/leads/"+leadId+"/stage","POST",{version:lead.version,stageKey:"engineering"},201);
+  const feed=record(await send(activity));expect(rows(feed.system).filter(row=>String(row.body).includes("→ Engineering"))).toHaveLength(1);
+  expect(await db.prisma.notification.count({where:{entityType:"lead",entityId:leadId,userId:member,type:"stage"}})).toBe(1);
+  expect(await db.prisma.notification.count({where:{userId:member,channel:{not:"in_app"}}})).toBe(0);
+ });
+});

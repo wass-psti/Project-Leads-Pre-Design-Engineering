@@ -188,7 +188,7 @@ jobs:
               exit 1
             fi
           done
-          pnpm exec playwright test tests/browser/lead-workflow.spec.mjs tests/browser/site-photos.spec.mjs tests/browser/boq-workflow.spec.mjs tests/browser/catalog-workflow.spec.mjs tests/browser/rfq-workflow.spec.mjs tests/browser/quote-workflow.spec.mjs --workers=1 --reporter=list
+          pnpm exec playwright test tests/browser/lead-workflow.spec.mjs tests/browser/site-photos.spec.mjs tests/browser/boq-workflow.spec.mjs tests/browser/catalog-workflow.spec.mjs tests/browser/rfq-workflow.spec.mjs tests/browser/quote-workflow.spec.mjs tests/browser/collaboration-workflow.spec.mjs --workers=1 --reporter=list
       - name: Remove disposable photo services
         if: always()
         run: docker rm -fv plpde-ci-s3 plpde-ci-scanner plpde-ci-mail 2>/dev/null || true
