@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  Bell,
   Building2,
   ClipboardCheck,
   ClipboardList,
@@ -71,6 +72,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [operatorId, setOperatorId] = useState("");
   const [rfqAvailable,setRfqAvailable]=useState(false);
+  const [unread,setUnread]=useState(0);
+  useEffect(()=>{let generation=0;function refresh(){const current=++generation;setUnread(0);void apiFetch<{unread:number}>("/collaboration/notifications").then(value=>{if(current===generation)setUnread(value.unread);}).catch(()=>{});}refresh();window.addEventListener("plpde:operator-changed",refresh);window.addEventListener("plpde:notifications-changed",refresh);return()=>{generation++;window.removeEventListener("plpde:operator-changed",refresh);window.removeEventListener("plpde:notifications-changed",refresh);};},[pathname]);
 
   const refreshUsers = useCallback(async () => {
     try {
@@ -162,6 +165,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             Work management <span className="mx-2 text-line">/</span>
             <span className="font-medium text-ink">Project Leads</span>
           </div>
+          <Link href="/notifications" className="flex items-center gap-1 text-sm" aria-label={"Notifications, "+unread+" unread"}><Bell size={17}/><span>{unread}</span></Link>
           <label className="operator-select">
             <span>Audit attribution (optional)</span>
             <select

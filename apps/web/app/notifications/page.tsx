@@ -1,0 +1,16 @@
+"use client";
+import { useEffect,useRef,useState } from "react";
+import Link from "next/link";
+import { AppShell } from "@/components/app-shell";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { apiFetch } from "@/lib/api";
+type Preferences={mention:boolean;reply:boolean;assignment:boolean;stage:boolean;due:boolean};
+type Inbox={items:{id:string;type:string;readAt:string|null;createdAt:string;payload:{leadId?:string;title?:string;stage?:string}}[];unread:number;preferences:Preferences};
+export default function NotificationsPage(){
+ const [data,setData]=useState<Inbox|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const generation=useRef(0);
+ useEffect(()=>{function refresh(){const current=++generation.current;setData(null);setError("");void apiFetch<Inbox>("/collaboration/notifications").then(value=>{if(current===generation.current)setData(value);}).catch(reason=>{if(current===generation.current)setError(String(reason.message??reason));});}refresh();window.addEventListener("plpde:operator-changed",refresh);return()=>{generation.current++;window.removeEventListener("plpde:operator-changed",refresh);};},[]);
+ async function update(path:string,body:object){const current=generation.current;setBusy(true);setError("");try{const result=await apiFetch<Inbox>("/collaboration/notifications/"+path,{method:"PATCH",body:JSON.stringify(body)});if(current===generation.current){setData(result);window.dispatchEvent(new Event("plpde:notifications-changed"));}}catch(reason){if(current===generation.current)setError(String((reason as Error).message??reason));}finally{setBusy(false);}}
+ return <AppShell><div className="space-y-4"><h1 className="font-heading text-2xl font-semibold">Notifications</h1>{error&&<p role="alert" className="text-danger">{error}</p>}{!data?<p>Loading notifications…</p>:<><Card className="p-4 space-y-3"><h2 className="font-semibold">In-app preferences</h2><p className="text-sm text-muted">Production email is deferred.</p>{Object.entries(data.preferences).filter(([key])=>["mention","reply","assignment","stage","due"].includes(key)).map(([key,value])=><label key={key} className="flex gap-2"><input type="checkbox" disabled={busy} checked={Boolean(value)} onChange={event=>void update("preferences",{...data.preferences,[key]:event.target.checked})}/>{key}</label>)}</Card><Card className="p-4 space-y-3"><h2 className="font-semibold">Inbox · {data.unread} unread</h2>{!data.items.length&&<p className="text-muted">No notifications for selected operator.</p>}{data.items.map(item=><div className="border-t border-line pt-2 flex flex-wrap items-center justify-between gap-2" key={item.id}><div><p className="font-medium">{item.type} {item.payload?.title??item.payload?.stage??""} {item.readAt?"":"· Unread"}</p><p className="text-xs text-muted">{new Date(item.createdAt).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</p>{item.payload?.leadId&&<Link href={"/leads/"+item.payload.leadId} className="text-accent text-sm">Open lead</Link>}</div><Button size="sm" variant="secondary" disabled={busy} onClick={()=>void update(item.id,{read:!item.readAt})}>{item.readAt?"Mark unread":"Mark read"}</Button></div>)}</Card></>}</div></AppShell>;
+}

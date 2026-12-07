@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AlertCircle, ArrowUpRight, Building2, Briefcase, ClipboardList, Workflow } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Card } from "@/components/ui/card";
+import { PersonalWorkload } from "@/components/personal-workload";
 import { apiFetch } from "@/lib/api";
 
 type Lead = {
@@ -81,6 +82,7 @@ export default function HomePage() {
 
       {error && <div className="mb-4 rounded-md border border-danger/30 bg-danger-background p-3 text-sm text-danger" role="alert">{error}</div>}
 
+      <PersonalWorkload/>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.8fr)]">
         <Card className="p-4">
           <div className="mb-4 flex items-center justify-between"><div><h2 className="font-heading text-lg font-semibold">Recently updated leads</h2><p className="text-xs text-muted">Latest activity in the lead registry.</p></div><Link className="text-sm font-semibold text-accent hover:underline" href="/leads">View all</Link></div>

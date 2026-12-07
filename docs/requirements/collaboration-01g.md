@@ -18,3 +18,5 @@ Baseline 6b6b96c475d5888912023c341511fd187d8f5561 / 47803898553: 80 tests, 14 ga
 | J3 | Derived events and ICS fallback pending; original section 11 external Graph/Google calendar is optional at launch and no live account connection authorized |
 
 Everyone means active lead assignees, plus explicit selected mentions. Operator header is audit attribution, not authenticated identity; existing synthetic boundary retained. No production email, production resources, training loops, new database migration or dependency in this candidate. Native object storage remains required for uploaded files. Do not close until all applicable criteria pass.
+
+UI candidate: lead Activity and Tasks tabs, chronological historical events and persistent discussion actions, one-click source-associated task creation with duplicate prevention, task list/board and relationship editor, personal workload on Home, dedicated notification center with unread header count and read/unread/preferences. No production email. Browser/integration acceptance pending.

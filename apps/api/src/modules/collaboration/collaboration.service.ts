@@ -141,6 +141,7 @@ export class CollaborationService {
     if(!result.count)throw new ConflictException("Task changed. Reload.");
     taskId=before.id;
    }else{
+    if(input.sourcePostId&&await tx.task.findFirst({where:{leadId,sourcePostId:input.sourcePostId,archivedAt:null}}))throw new ConflictException("A task has already been created from this post.");
     const row=await tx.task.create({data:{...data,leadId,sourcePostId:input.sourcePostId??null,createdById:actor}});
     taskId=row.id;
    }
