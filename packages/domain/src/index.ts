@@ -1,4 +1,8 @@
 export {
+  normalizeName,
+  similarityRatio
+} from "./matching.js";
+export {
   calculateSellingLine,
   convertCurrency,
   MissingFxRateError,

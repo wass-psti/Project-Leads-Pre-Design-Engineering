@@ -83,13 +83,86 @@ const stages = [
 ] as const;
 
 const leadTypes = [
-  { key: "project", label: "Project", sortOrder: 10, requiredFields: [] },
-  { key: "quotation_request", label: "Quotation request", sortOrder: 20, requiredFields: [] },
-  { key: "technical_support", label: "Technical support", sortOrder: 30, requiredFields: [] },
-  { key: "service", label: "Service", sortOrder: 40, requiredFields: [] },
-  { key: "site_visit", label: "Site visit", sortOrder: 50, requiredFields: [] },
-  { key: "pre_bid", label: "Pre-bid", sortOrder: 60, requiredFields: [] },
-  { key: "telemarketing", label: "Telemarketing", sortOrder: 70, requiredFields: [] }
+  {
+    key: "project", label: "Project", sortOrder: 10,
+    requiredFields: ["designObjectives", "scopeIn", "scopeOut", "timelineStart", "timelineEnd"],
+    defaultChecklist: [
+      { key: "objectives", label: "Confirm design objectives" },
+      { key: "scope", label: "Define scope in and out" },
+      { key: "site", label: "Capture site conditions" },
+      { key: "schedule", label: "Confirm target schedule" }
+    ]
+  },
+  {
+    key: "quotation_request", label: "Quotation request", sortOrder: 20,
+    requiredFields: ["designObjectives", "dueDate"],
+    defaultChecklist: [
+      { key: "scope", label: "Confirm requested scope" },
+      { key: "deadline", label: "Confirm quotation deadline" },
+      { key: "currency", label: "Confirm quotation currency" },
+      { key: "contact", label: "Confirm client contact and delivery details" }
+    ]
+  },
+  {
+    key: "technical_support", label: "Technical support", sortOrder: 30,
+    requiredFields: ["designObjectives", "siteId"],
+    defaultChecklist: [
+      { key: "issue", label: "Capture the reported issue" },
+      { key: "equipment", label: "Identify affected equipment" },
+      { key: "site", label: "Confirm site access and contact" },
+      { key: "urgency", label: "Record service urgency" }
+    ]
+  },
+  {
+    key: "service", label: "Service", sortOrder: 40,
+    requiredFields: ["designObjectives", "siteId", "dueDate"],
+    defaultChecklist: [
+      { key: "service", label: "Define the requested service" },
+      { key: "location", label: "Confirm service location" },
+      { key: "schedule", label: "Agree the service schedule" },
+      { key: "contact", label: "Confirm the responsible contact" }
+    ]
+  },
+  {
+    key: "site_visit", label: "Site visit", sortOrder: 50,
+    requiredFields: ["siteId", "timelineStart"],
+    defaultChecklist: [
+      { key: "date", label: "Confirm visit date and participants" },
+      { key: "inspection", label: "Prepare the inspection checklist" },
+      { key: "access", label: "Confirm site access requirements" },
+      { key: "findings", label: "Record visit findings" }
+    ]
+  },
+  {
+    key: "pre_bid", label: "Pre-bid", sortOrder: 60,
+    requiredFields: ["dueDate", "designObjectives"],
+    defaultChecklist: [
+      { key: "reference", label: "Record tender reference" },
+      { key: "deadline", label: "Confirm submission deadline" },
+      { key: "documents", label: "Review tender documents" },
+      { key: "decision", label: "Confirm bid or no-bid decision" }
+    ]
+  },
+  {
+    key: "telemarketing", label: "Telemarketing", sortOrder: 70,
+    requiredFields: ["dueDate"],
+    defaultChecklist: [
+      { key: "contact", label: "Identify the target contact" },
+      { key: "outcome", label: "Record the call outcome" },
+      { key: "needs", label: "Capture interest and needs" },
+      { key: "followup", label: "Schedule the next follow-up" }
+    ]
+  }
+];
+
+const lostReasons = [
+  { key: "price", label: "Price or budget" },
+  { key: "timing", label: "Timing or schedule" },
+  { key: "scope", label: "Scope mismatch" },
+  { key: "competitor", label: "Competitor selected" },
+  { key: "no-response", label: "No response" },
+  { key: "cancelled", label: "Project cancelled" },
+  { key: "other", label: "Other" }
 ];
 
 const currencies = [
@@ -136,6 +209,7 @@ async function seed() {
       await tx.currency.createMany({ data: currencies.map((currency) => ({ ...currency })), skipDuplicates: true });
       await tx.stageDefinition.createMany({ data: stages.map((stage) => ({ ...stage })), skipDuplicates: true });
       await tx.leadTypeDefinition.createMany({ data: leadTypes, skipDuplicates: true });
+      await tx.lostReason.createMany({ data: lostReasons, skipDuplicates: true });
       await tx.leadSourceDefinition.createMany({
         data: leadSources.map((source) => ({ ...source, isActive: true })),
         skipDuplicates: true
@@ -194,11 +268,11 @@ async function seed() {
       });
     });
 
-    const [roleCount, stageCount, leadTypeCount, currencyCount] = await Promise.all([
+    const [roleCount, stageCount, leadTypeCount, currencyCount, lostReasonCount] = await Promise.all([
       prisma.role.count(), prisma.stageDefinition.count(),
-      prisma.leadTypeDefinition.count(), prisma.currency.count()
+      prisma.leadTypeDefinition.count(), prisma.currency.count(), prisma.lostReason.count()
     ]);
-    console.info(`Configuration seed verified: ${roleCount} roles, ${stageCount} stages, ${leadTypeCount} lead types, ${currencyCount} currencies.`);
+    console.info(`Configuration seed verified: ${roleCount} roles, ${stageCount} stages, ${leadTypeCount} lead types, ${currencyCount} currencies, ${lostReasonCount} lost reasons.`);
   } finally {
     await prisma.$disconnect();
   }

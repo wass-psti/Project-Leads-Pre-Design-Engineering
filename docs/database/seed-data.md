@@ -8,22 +8,34 @@ The seed establishes configuration only. It does not create users, leads, client
 - Eight stages in the approved order: New, Engineering, Costing, Quoted, PO received, Handed over, Stuck and Lost.
 - Seven lead types: Project, Quotation request, Technical support, Service, Site visit, Pre-bid and Telemarketing.
 - Six lead sources: Email, Referral, Tender, Repeat client, Cold call and Other.
+- Seven initial lost reasons: Price or budget, Timing or schedule, Scope mismatch, Competitor selected, No response, Project cancelled and Other.
 - Five launch currencies: PHP, USD, EUR, SGD and SAR. PHP is the reporting base currency.
 - Global settings: `markup_pct=35`, `base_currency=PHP`, `quote_validity_days=30` and `stale_lead_days=14`.
 
-The seed uses two minor units for each launch currency. The source prompt specifies the currency codes but does not state per-currency precision overrides.
+## Lead type defaults
 
-## Configuration content intentionally deferred
+Each of the seven lead types has its own required-field list and default checklist. The required-field list contributes to the lead completeness indicator; the base lead creation requirements remain name, client, type, source and at least one assignee.
 
-The master prompt requires each lead type to have its own default checklist and required fields, but it does not enumerate those values. The foundation therefore seeds the seven lead-type definitions with empty `requiredFields` and a null `defaultChecklist`. It does not invent operational checklists or validation requirements. The exact type-specific configuration is a required deliverable of the lead-intake implementation phase.
+The Master Prompt requires type-specific defaults but does not enumerate their exact contents. The initial values are documented assumptions:
+- Project: objectives, scope in/out and timeline.
+- Quotation request: objectives and due date.
+- Technical support: objectives and site.
+- Service: objectives, site and due date.
+- Site visit: site and start date.
+- Pre-bid: due date and objectives.
+- Telemarketing: due date.
 
-The master prompt also lists discipline templates, lost reasons, product categories and handover checklist definitions without supplying all their detailed configuration values. Their schema structures are present; their complete operational configuration will be established with the relevant functional modules.
+The checklist text is an operational starting point and can be edited through the lead-type configuration API. Existing lead records keep their generated tasks when a lead type definition changes.
+
+## Lost reason defaults
+
+The Master Prompt requires a configurable lost-reason list but does not prescribe its values. The seven initial reasons above are operational defaults and remain editable.
 
 ## Supporting configuration
 
 The seed includes the unit and alias values explicitly listed for BOQ entry and import normalization. Unknown or additional unit aliases remain configurable in the later administration module.
 
-The four role definitions and their capability matrix are stored as configuration data. No NestJS guard, serializer restriction, route denial or field-level authorization enforcement is added in this foundation milestone.
+The four role definitions and their capability matrix are stored as configuration data. No new API guard, route denial or field-level authorization enforcement is added in this phase.
 
 ## Idempotency
 

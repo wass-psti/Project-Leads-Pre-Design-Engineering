@@ -21,14 +21,15 @@ describe.skipIf(!integrationEnabled)("PostgreSQL foundation", () => {
 
   it("seeds the four roles, eight stages, seven lead types and five currencies", async () => {
     const db = database();
-    const [roles, stages, leadTypes, currencies] = await Promise.all([
+    const [roles, stages, leadTypes, currencies, lostReasons] = await Promise.all([
       db.role.findMany({ select: { key: true }, orderBy: { key: "asc" } }),
       db.stageDefinition.findMany({
         select: { key: true, label: true, requiresStuckReason: true, requiresLostReason: true },
         orderBy: { sortOrder: "asc" }
       }),
       db.leadTypeDefinition.findMany({ select: { key: true }, orderBy: { sortOrder: "asc" } }),
-      db.currency.findMany({ select: { id: true, code: true, isBase: true, minorUnit: true }, orderBy: { code: "asc" } })
+      db.currency.findMany({ select: { id: true, code: true, isBase: true, minorUnit: true }, orderBy: { code: "asc" } }),
+      db.lostReason.findMany({ select: { key: true }, orderBy: { key: "asc" } })
     ]);
 
     expect(roles.map((role) => role.key)).toEqual(["admin", "engineer", "sales_estimator", "viewer"]);
@@ -40,6 +41,8 @@ describe.skipIf(!integrationEnabled)("PostgreSQL foundation", () => {
     expect(leadTypes.map((type) => type.key)).toEqual([
       "project", "quotation_request", "technical_support", "service", "site_visit", "pre_bid", "telemarketing"
     ]);
+    expect(leadTypes.every((type) => type.requiredFields.length > 0 && Array.isArray(type.defaultChecklist))).toBe(true);
+    expect(lostReasons.map((reason) => reason.key)).toEqual(["cancelled", "competitor", "no-response", "other", "price", "scope", "timing"]);
     expect(currencies.map((currency) => currency.code)).toEqual(["EUR", "PHP", "SAR", "SGD", "USD"]);
     expect(currencies.every((currency) => /^[0-9a-f-]{36}$/i.test(currency.id))).toBe(true);
     expect(currencies.filter((currency) => currency.isBase).map((currency) => currency.code)).toEqual(["PHP"]);
