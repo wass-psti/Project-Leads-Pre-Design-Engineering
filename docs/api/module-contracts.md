@@ -65,3 +65,5 @@ The API is versioned under /api/v1. CP-PL-PDE-01B implements the first complete 
 ## CP-PL-PDE-01E initial catalog and supplier contracts
 
 GET/POST /products; PATCH /products/{id}; POST /products/{id}/archive and /products/categories. GET/POST /suppliers; PATCH /suppliers/{id}; POST /suppliers/{id}/archive and /suppliers/{id}/contacts; PATCH /suppliers/{id}/contacts/{contactId}. POST /leads/{leadId}/boq/catalog uses the existing BOQ aggregate transaction. Commercial price fields remain subject to the existing synthetic costing context.
+
+RFQ candidate: GET /rfqs/access; GET/POST /rfqs; PATCH /rfqs/{id}; GET /rfqs/{id}/document; POST /rfqs/{id}/send; PATCH /rfqs/{id}/reply; POST /rfqs/{id}/reply/preview, /reply/import, /finalize, /cancel, /apply; GET /rfqs/compare/{leadId}, /rfqs/scorecards. RFQ data and supplier price comparisons are commercial-only within the existing synthetic boundary. Email is confined to the disposable Mailpit inbox.

@@ -186,14 +186,28 @@ export class RfqService{
      let converted:ReturnType<typeof convertCurrency>|null=null;
      try{converted=convertCurrency(line.quotedPrice!.toString(),line.quotedCurrencyCode!,context.quoteCurrencyCode,context.rates,context.calculationDate,context.baseCurrencyCode);}
      catch(error){if(!(error instanceof MissingFxRateError))throw error;}
-     return {rfqId:rfq.id,rfqNo:rfq.rfqNo,lineId:line.id,boqLineId:line.boqLineId,description:line.description,supplier:rfq.supplier.name,quotedPrice:line.quotedPrice!.toString(),quotedCurrencyCode:line.quotedCurrencyCode,leadTimeDays:line.quotedLeadTimeDays,converted};
+     return {rfqId:rfq.id,rfqNo:rfq.rfqNo,lineId:line.id,boqLineId:line.boqLineId,description:line.description,supplierId:rfq.supplierId,supplier:rfq.supplier.name,quotedPrice:line.quotedPrice!.toString(),quotedCurrencyCode:line.quotedCurrencyCode,leadTimeDays:line.quotedLeadTimeDays,converted};
    }));
    const offers=items.map(item=>({
-     rfqId:item.rfqId,rfqNo:item.rfqNo,lineId:item.lineId,boqLineId:item.boqLineId,description:item.description,supplier:item.supplier,quotedPrice:item.quotedPrice,quotedCurrencyCode:item.quotedCurrencyCode,leadTimeDays:item.leadTimeDays,
+     rfqId:item.rfqId,rfqNo:item.rfqNo,lineId:item.lineId,boqLineId:item.boqLineId,description:item.description,supplierId:item.supplierId,supplier:item.supplier,quotedPrice:item.quotedPrice,quotedCurrencyCode:item.quotedCurrencyCode,leadTimeDays:item.leadTimeDays,
      convertedPrice:item.converted?roundMoney(item.converted,context.currencyMinorUnit).toFixed(context.currencyMinorUnit):null,
      lowest:item.converted!==null&&!items.some(other=>other.boqLineId===item.boqLineId&&other.converted!==null&&other.converted.lt(item.converted!))
    }));
    return {currencyCode:context.quoteCurrencyCode,offers};
+ }
+ async scorecards(actorId?:string){
+   const tx=this.database.prisma;await this.access(tx,actorId);
+   const rows=await tx.supplier.findMany({where:{archivedAt:null},select:{id:true,name:true,rfqs:{where:{archivedAt:null,sentAt:{not:null}},select:{sentAt:true,replyReceivedAt:true,leadId:true,lead:{select:{archivedAt:true}}}}}});
+   const ids=[...new Set(rows.flatMap(row=>row.rfqs.filter(rfq=>!rfq.lead.archivedAt).map(rfq=>rfq.leadId)))];
+   const offers=[];
+   for(const leadId of ids)offers.push(...(await this.compare(leadId,actorId)).offers);
+   return rows.map(row=>{
+     const replied=row.rfqs.filter(rfq=>rfq.replyReceivedAt!==null);
+     const hours=replied.reduce((sum,rfq)=>sum+(rfq.replyReceivedAt!.getTime()-rfq.sentAt!.getTime())/3600000,0);
+     const comparable=offers.filter(offer=>offer.supplierId===row.id&&offer.convertedPrice!==null);
+     const wins=comparable.filter(offer=>offer.lowest).length;
+     return {supplierId:row.id,name:row.name,sent:row.rfqs.length,replied:replied.length,replyRate:row.rfqs.length?Math.round(replied.length/row.rfqs.length*10000)/100:null,averageReplyHours:replied.length?Math.round(hours/replied.length*100)/100:null,comparableOffers:comparable.length,lowestOffers:wins,competitiveness:comparable.length?Math.round(wins/comparable.length*10000)/100:null};
+   });
  }
  async apply(id:string,input:ApplyRfqDto,actorId?:string){
    const tx=this.database.prisma;await this.access(tx,actorId);const source=await this.get(tx,id);
@@ -201,6 +215,7 @@ export class RfqService{
    const workspace=await this.boq.mutate(source.leadId,input.leadVersion,actorId,"rfq.apply",async(tx,access,dates)=>{
      if(!access.commercial)throw new ForbiddenException("RFQ application requires the commercial costing context.");
      await this.claim(tx,id,input.version,["REPLIED"],access.actor);const row=await this.get(tx,id);
+     if(input.syncCatalog)await tx.supplier.update({where:{id:row.supplierId},data:{version:{increment:1},updatedById:access.actor}});
      const audit=await tx.auditLog.findFirst({where:{entityType:"rfq",entityId:id,action:"rfq.draft.saved",archivedAt:null},orderBy:[{createdAt:"desc"},{id:"desc"}]});
      const snapshot=audit?.diff as {sourceVersions?:Record<string,number>}|null|undefined;
      if(new Set(input.lineIds).size!==input.lineIds.length||input.lineIds.some(lineId=>!row.lines.some(line=>line.id===lineId)))throw new BadRequestException("Select distinct lines belonging to this RFQ.");

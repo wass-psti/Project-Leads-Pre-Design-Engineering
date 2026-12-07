@@ -50,7 +50,7 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
     items: [
       { label: "Product catalog", href: "/catalog", icon: Package },
       { label: "Suppliers", href: "/suppliers", icon: Truck },
-      { label: "Supplier RFQs", href: "/rfqs", icon: ClipboardCheck, disabled: true },
+      { label: "Supplier RFQs", href: "/rfqs", icon: ClipboardCheck },
       { label: "Quotes", href: "/quotes", icon: FileText, disabled: true }
     ]
   },
@@ -70,6 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [operatorId, setOperatorId] = useState("");
+  const [rfqAvailable,setRfqAvailable]=useState(false);
 
   const refreshUsers = useCallback(async () => {
     try {
@@ -95,6 +96,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("plpde:users-updated", handleDirectoryUpdate);
   }, [refreshUsers]);
 
+  useEffect(()=>{let generation=0;function refresh(){const current=++generation;setRfqAvailable(false);void apiFetch<{commercial:boolean}>("/rfqs/access").then(value=>{if(current===generation)setRfqAvailable(value.commercial);}).catch(()=>{});}refresh();window.addEventListener("plpde:operator-changed",refresh);return()=>{generation++;window.removeEventListener("plpde:operator-changed",refresh);};},[]);
+
   function changeOperator(nextId: string) {
     setOperatorId(nextId);
     if (nextId) window.localStorage.setItem("plpde.operatorId", nextId);
@@ -119,7 +122,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {navigationGroups.map((group) => (
             <div className="nav-group" key={group.label}>
               <div className="nav-group-label">{group.label}</div>
-              {group.items.map((item) => {
+              {group.items.filter(item=>item.href!=="/rfqs"||rfqAvailable).map((item) => {
                 const Icon = item.icon;
                 const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
                 if (item.disabled) {

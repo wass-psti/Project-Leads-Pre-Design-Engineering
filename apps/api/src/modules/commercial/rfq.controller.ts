@@ -73,4 +73,8 @@ export class RfqController{
  apply(@Param("id",ParseUUIDPipe) id:string,@Body() input:ApplyRfqDto,@Headers("x-actor-id") actorId?:string){
   return this.rfqs.apply(id,input,actorId);
  }
+ @Get("scorecards")
+ scorecards(@Headers("x-actor-id") actorId?:string){
+  return this.rfqs.scorecards(actorId);
+ }
 }
