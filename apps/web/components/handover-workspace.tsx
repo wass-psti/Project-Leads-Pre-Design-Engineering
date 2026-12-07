@@ -20,10 +20,11 @@ export function HandoverWorkspace({leadId,onChanged}:{leadId:string;onChanged:(v
   const endpoint="/leads/"+leadId+"/handover";
   const [data,setData]=useState<Workspace|null>(null),[form,setForm]=useState(blank),[editing,setEditing]=useState<Order|null>(null);
   const [manager,setManager]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+  const [pendingCheck,setPendingCheck]=useState<{id:string;isComplete:boolean}|null>(null);
   const generation=useRef(0);
   function apply(value:Workspace){setData(value);const row=value.orders[0];setEditing(row??null);setForm(formFor(value,row));setManager(value.handover?.projectManagerId??"");}
   useEffect(()=>{
-    function refresh(){const current=++generation.current;setData(null);setError("");setNotice("");setBusy(false);
+    function refresh(){const current=++generation.current;setData(null);setError("");setNotice("");setBusy(false);setPendingCheck(null);
       void apiFetch<Workspace>(endpoint).then(value=>{if(current===generation.current)apply(value);}).catch(reason=>{if(current===generation.current)setError(String(reason.message??reason));});
     }
     refresh();window.addEventListener("plpde:operator-changed",refresh);return()=>{generation.current++;window.removeEventListener("plpde:operator-changed",refresh);};
@@ -34,6 +35,13 @@ export function HandoverWorkspace({leadId,onChanged}:{leadId:string;onChanged:(v
       if(current!==generation.current)return;apply(value);onChanged(value.leadVersion,value.orders);setNotice(message);
     }catch(reason){if(current===generation.current)setError(reason instanceof Error?reason.message:"Handover update failed.");}
     finally{if(current===generation.current)setBusy(false);}
+  }
+  async function changeChecklist(id:string,isComplete:boolean){
+    if(!data||busy)return;
+    const current=generation.current;
+    setPendingCheck({id,isComplete});
+    try{await mutate("/checklist/"+id,"PATCH",{isComplete},"Checklist updated.");}
+    finally{if(current===generation.current)setPendingCheck(null);}
   }
   async function refreshDocuments(){
     const current=generation.current;setError("");
@@ -69,7 +77,7 @@ export function HandoverWorkspace({leadId,onChanged}:{leadId:string;onChanged:(v
         <label><span className="field-label">Project manager</span><select aria-label="Project manager" className="form-input" value={manager} disabled={!data.editable||busy} onChange={event=>setManager(event.target.value)}><option value="">Choose active team member</option>{data.managers.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
         {data.editable&&<Button disabled={busy||!manager} onClick={()=>void mutate("/manager","PATCH",{projectManagerId:manager},"Project manager saved.")}>Save project manager</Button>}
       </Card>
-      <Card className="space-y-3 p-4"><h3 className="font-semibold">Handover checklist</h3>{data.checklist.map(item=><div key={item.id} className="border-b border-line pb-2"><label className="flex items-center gap-2"><input type="checkbox" checked={item.isComplete} disabled={busy||!data.editable||!!item.autoCheckRule} onChange={event=>void mutate("/checklist/"+item.id,"PATCH",{isComplete:event.target.checked},"Checklist updated.")}/>{item.label}{item.isRequired?" (required)":""}</label>{item.autoCheckRule&&<p className="text-xs text-muted">Automatically completed by the system when evidence exists.</p>}{item.completedAt&&<p className="text-xs text-muted">{item.completedBy?.name} · {new Date(item.completedAt).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</p>}</div>)}</Card>
+      <Card className="space-y-3 p-4"><h3 className="font-semibold">Handover checklist</h3>{data.checklist.map(item=><div key={item.id} className="border-b border-line pb-2"><label className="flex items-center gap-2"><input type="checkbox" checked={pendingCheck?.id===item.id?pendingCheck.isComplete:item.isComplete} disabled={busy||!data.editable||!!item.autoCheckRule} onChange={event=>void changeChecklist(item.id,event.target.checked)}/>{item.label}{item.isRequired?" (required)":""}</label>{pendingCheck?.id===item.id&&<p className="text-xs text-muted" role="status">Saving checklist change…</p>}{item.autoCheckRule&&<p className="text-xs text-muted">Automatically completed by the system when evidence exists.</p>}{item.completedAt&&<p className="text-xs text-muted">{item.completedBy?.name} · {new Date(item.completedAt).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</p>}</div>)}</Card>
       <Card className="space-y-2 p-4"><h3 className="font-semibold">Handover readiness</h3>{data.blockers.map(text=><p className="text-sm" key={text}>{text}</p>)}<Button disabled type="button">Hand over to execution</Button><p className="text-xs text-muted">Project conversion and procurement generation are not activated in this phase.</p></Card>
     </>}</div>;
 }
