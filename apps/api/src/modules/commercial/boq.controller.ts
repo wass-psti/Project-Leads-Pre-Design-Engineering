@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Put 
 import { ApiHeader, ApiTags } from "@nestjs/swagger";
 import { ArchiveBoqLineDto, BoqImportDto, BoqSettingDto, CloneBoqDto, CommitBoqImportDto, CreateBoqLineDto, CurrencyDto, FxEntryDto, ReorderBoqDto, UpdateBoqLineDto } from "./boq.dto.js";
 import { BoqService } from "./boq.service.js";
+import { CatalogToBoqDto } from "./catalog.dto.js";
 
 @ApiTags("BOQ and costing")
 @ApiHeader({ name: "x-actor-id", required: false, description: "Optional active team member ID used for audit attribution." })
@@ -12,6 +13,11 @@ export class BoqController {
   @Get()
   get(@Param("leadId", ParseUUIDPipe) leadId: string, @Headers("x-actor-id") actorId?: string) {
     return this.boq.get(leadId, actorId);
+  }
+
+  @Post("catalog")
+  addCatalogProduct(@Param("leadId", ParseUUIDPipe) leadId: string, @Body() input: CatalogToBoqDto, @Headers("x-actor-id") actorId?: string) {
+    return this.boq.addCatalogProduct(leadId, input, actorId);
   }
 
   @Post("lines")

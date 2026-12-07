@@ -5,6 +5,7 @@ import type { Prisma } from "@plpde/database";
 import { DatabaseService } from "../../database/database.module.js";
 import { resolveActor, writeAudit } from "../lead-management/shared.js";
 import { decimalText, mapClipboard, noteFlag } from "./boq-helpers.js";
+import type { CatalogToBoqDto } from "./catalog.dto.js";
 import type { ArchiveBoqLineDto, BoqImportDto, BoqLineDto, BoqSettingDto, CloneBoqDto, CommitBoqImportDto, CreateBoqLineDto, CurrencyDto, FxEntryDto, ReorderBoqDto, UpdateBoqLineDto } from "./boq.dto.js";
 
 const lineInclude = { unit: { select: { id: true, code: true, label: true } } } satisfies Prisma.BoqLineInclude;
@@ -67,7 +68,7 @@ function project(snapshot: Snapshot, commercial: boolean) {
 export class BoqService {
   constructor(private readonly database: DatabaseService) {}
 
-  private async access(tx: Prisma.TransactionClient, actorId?: string): Promise<Access> {
+  async access(tx: Prisma.TransactionClient, actorId?: string): Promise<Access> {
     const actor = await resolveActor(tx, actorId);
     if (!actor || !syntheticMode()) return { actor, commercial: false, admin: false };
     const user = await tx.user.findUnique({ where: { id: actor }, select: { role: { select: { key: true, isActive: true, archivedAt: true } } } });
@@ -152,7 +153,7 @@ export class BoqService {
     });
   }
 
-  private async unit(tx: Prisma.TransactionClient, text: string) {
+  async unit(tx: Prisma.TransactionClient, text: string) {
     const normalized = text.trim().toLowerCase();
     const unit = await tx.unit.findFirst({ where: { isActive: true, archivedAt: null, OR: [
       { code: { equals: normalized, mode: "insensitive" } }, { label: { equals: normalized, mode: "insensitive" } },
@@ -185,6 +186,19 @@ export class BoqService {
   private async nextPosition(tx: Prisma.TransactionClient, id: string) {
     const maximum = (await tx.boqLine.aggregate({ where: { leadId: id }, _max: { position: true } }))._max.position ?? 0;
     return maximum + 1;
+  }
+
+  async addCatalogProduct(id: string, input: CatalogToBoqDto, actorId?: string) {
+    return this.mutate(id, input.version, actorId, "catalog", async (tx, access, dates) => {
+      if (input.includePrice && !access.commercial) throw new ForbiddenException("Price copying requires the commercial costing context.");
+      const product = await tx.product.findFirst({ where: { id: input.productId, isActive: true, archivedAt: null }, include: { unit: true, defaultSupplier: true } });
+      if (!product || !product.unit.isActive || product.unit.archivedAt) throw new BadRequestException("Product or unit unavailable.");
+      const priced = input.includePrice && product.listBuyingPrice !== null && product.currencyCode !== null;
+      const supplierId = product.defaultSupplier?.status === "active" && !product.defaultSupplier.archivedAt ? product.defaultSupplierId : null;
+      const line = await tx.boqLine.create({ data: { leadId: id, position: await this.nextPosition(tx, id), catalogProductId: product.id, supplierId, description: product.description, modelPartNo: product.partNo, quantity: "1", unitId: product.unitId, note: "", buyingPrice: priced ? product.listBuyingPrice : null, buyingCurrencyCode: priced ? product.currencyCode : null, priceStatus: priced ? "PRICED" : "PENDING", createdById: access.actor, updatedById: access.actor } });
+      // Catalog price age is unknown until an authoritative supplier quote is recorded.
+      dates[line.id] = null;
+    });
   }
 
   async create(id: string, input: CreateBoqLineDto, actorId?: string) {

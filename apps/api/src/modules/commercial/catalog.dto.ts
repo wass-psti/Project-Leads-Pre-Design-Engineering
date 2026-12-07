@@ -1,0 +1,55 @@
+import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from "class-validator";
+
+export class RecordVersionDto {
+  @IsInt() @Min(1) version!: number;
+}
+
+export class CategoryDto {
+  @IsString() @MaxLength(64) key!: string;
+  @IsString() @MaxLength(120) label!: string;
+}
+
+export class ProductDto {
+  @IsString() @MaxLength(100) partNo!: string;
+  @IsString() @MaxLength(10000) description!: string;
+  @IsOptional() @IsString() @MaxLength(120) brand?: string | null;
+  @IsOptional() @IsUUID() categoryId?: string | null;
+  @IsString() @MaxLength(80) unit!: string;
+  @IsOptional() @IsUUID() defaultSupplierId?: string | null;
+  @IsOptional() @IsString() @MaxLength(40) listBuyingPrice?: string | null;
+  @IsOptional() @IsString() @MaxLength(3) currencyCode?: string | null;
+}
+
+export class UpdateProductDto extends ProductDto {
+  @IsInt() @Min(1) version!: number;
+}
+
+export class SupplierDto {
+  @IsString() @MaxLength(200) name!: string;
+  @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) @MaxLength(120, { each: true }) brands!: string[];
+  @IsOptional() @IsString() @MaxLength(2000) paymentTerms?: string | null;
+  @IsOptional() @IsInt() @Min(0) @Max(3650) leadTimeDays?: number | null;
+  @IsOptional() @IsString() @MaxLength(10000) notes?: string | null;
+}
+
+export class UpdateSupplierDto extends SupplierDto {
+  @IsInt() @Min(1) version!: number;
+}
+
+export class SupplierContactDto {
+  @IsString() @MaxLength(160) name!: string;
+  @IsOptional() @IsString() @MaxLength(120) roleTitle?: string | null;
+  @IsOptional() @IsEmail() @MaxLength(320) email?: string | null;
+  @IsOptional() @IsString() @MaxLength(60) phone?: string | null;
+  @IsBoolean() isPrimary!: boolean;
+  @IsInt() @Min(1) version!: number;
+}
+
+export class UpdateSupplierContactDto extends SupplierContactDto {
+  @IsInt() @Min(1) contactVersion!: number;
+}
+
+export class CatalogToBoqDto extends RecordVersionDto {
+  @IsUUID() productId!: string;
+  @IsBoolean() includePrice!: boolean;
+}

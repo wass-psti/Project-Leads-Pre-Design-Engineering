@@ -61,3 +61,7 @@ The API is versioned under /api/v1. CP-PL-PDE-01B implements the first complete 
 ## CP-PL-PDE-01D BOQ candidate
 
 `GET /leads/{leadId}/boq`; `POST /boq/lines`; `PATCH /boq/lines/{lineId}`; `POST /boq/lines/{lineId}/archive`; `PUT /boq/order`; `PATCH /boq/currency`; `POST /boq/import/preview`, `/boq/import`, `/boq/clone`; `GET /boq/history`; synthetic Admin `POST /boq/fx`, `/boq/configuration` (all relative to lead). No trusted identity provider yet; protected price projections and price/config writes are available only in explicit isolated synthetic CI. No quote issuance in this phase.
+
+## CP-PL-PDE-01E initial catalog and supplier contracts
+
+GET/POST /products; PATCH /products/{id}; POST /products/{id}/archive and /products/categories. GET/POST /suppliers; PATCH /suppliers/{id}; POST /suppliers/{id}/archive and /suppliers/{id}/contacts; PATCH /suppliers/{id}/contacts/{contactId}. POST /leads/{leadId}/boq/catalog uses the existing BOQ aggregate transaction. Commercial price fields remain subject to the existing synthetic costing context.
