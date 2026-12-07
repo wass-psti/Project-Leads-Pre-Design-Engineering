@@ -104,6 +104,13 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect(created.status).toBe(201);
     clientId = String(record(created.body).id);
 
+    const updatedClient = await send(baseUrl, `/clients/${clientId}`, "PATCH", {
+      version: 1,
+      preferredLanguage: "en-PH"
+    }, actorId);
+    expect(updatedClient.status).toBe(200);
+    expect(Number(record(updatedClient.body).version)).toBe(2);
+
     const unattributed = await send(baseUrl, "/clients", "POST", { name: "Unattributed audit client" });
     expect(unattributed.status).toBe(201);
     const unattributedAudit = await database.prisma.auditLog.findFirst({
@@ -232,6 +239,11 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect((record(created.body).tasks as unknown[]).length).toBe(4);
     expect((record(created.body).stageHistory as unknown[]).length).toBe(1);
     expect((record(created.body).assignmentHistory as unknown[]).length).toBe(1);
+    expect(record(created.body).quoteCurrencyCode).toBe("PHP");
+    expect(Number(record(record(created.body).completeness).percent)).toBe(100);
+
+    const noteSearch = await send(baseUrl, "/leads?q=Initial%20client%20record");
+    expect((record(noteSearch.body).items as Array<Record<string, unknown>>).some((item) => item.id === leadId)).toBe(true);
 
     const duplicate = await send(baseUrl, "/leads/duplicate-check", "POST", {
       name: "Northgate dosing line",
@@ -262,6 +274,10 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     }, actorId);
     expect(costing.status).toBe(201);
     expect(record(record(costing.body).stage).key).toBe("costing");
+    const stageHistory = record(costing.body).stageHistory as Array<Record<string, unknown>>;
+    const latestStageChange = record(stageHistory[stageHistory.length - 1]);
+    expect(latestStageChange.reason).toBe("Design objectives and assignee confirmed");
+    expect(latestStageChange.changedAt).toBeTruthy();
 
     const quotedGate = await send(baseUrl, `/leads/${leadId}/stage`, "POST", {
       version: 3,
@@ -392,7 +408,7 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     const merge = await send(baseUrl, `/clients/${sourceClientId}/merge`, "POST", {
       targetClientId: clientId,
       sourceVersion: 1,
-      targetVersion: 1
+      targetVersion: 2
     }, actorId);
     expect(merge.status).toBe(201);
     expect(record(record(merge.body).moved).leads).toBe(1);
@@ -501,6 +517,7 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect(deactivated.status).toBe(201);
     expect(record(deactivated.body).status).toBe("DEACTIVATED");
     expect(Number(record(deactivated.body).openLeadsReassigned)).toBeGreaterThan(0);
+    expect(Number(record(deactivated.body).openTasksReassigned)).toBeGreaterThan(0);
 
     const directory = await send(baseUrl, "/users?includeDeactivated=true");
     const former = (directory.body as Array<Record<string, unknown>>).find((user) => user.id === actorId);
