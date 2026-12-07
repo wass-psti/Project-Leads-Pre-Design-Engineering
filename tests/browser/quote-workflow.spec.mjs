@@ -87,8 +87,10 @@ test("CP-PL-PDE-01F quotation draft workspace",async({page,request})=>{
     const competing=await request.patch(workspacePath+"/manager",{headers,data:{leadVersion:current.leadVersion,projectManagerId:user.id}});
     expect(competing.status()).toBe(200);
     const review=page.getByRole("checkbox",{name:"PO checked against the quote (required)"});
+    const rejection=page.waitForResponse(response=>response.request().method()==="PATCH"&&response.url().startsWith(workspacePath+"/checklist/"));
     await review.click();
-    await expect(page.getByRole("alert")).toContainText("Lead changed. Reload the handover workspace.");
+    expect((await rejection).status()).toBe(409);
+    await expect(page.getByRole("alert").filter({hasText:"Lead changed. Reload the handover workspace."})).toHaveText("Lead changed. Reload the handover workspace.");
     await expect(review).toBeChecked();
     await expect(review).toBeEnabled();
     const persisted=await (await request.get(workspacePath,{headers})).json();
