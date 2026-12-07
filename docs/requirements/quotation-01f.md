@@ -19,3 +19,5 @@ R1 verbatim internal QuoteLine notes; showNotes controls customer snapshot. R2 g
 Draft workspace candidate: preview, create, edit, historical customer-content view and synthetic Admin tax configuration. Added 3 domain tests, 5 PostgreSQL cases and 2 Chromium stages (target 71 tests, 40 stages, 7 scenarios). Issuance, actual documents, approval, expiry, scheduled follow-ups and tender functionality remain open.
 
 Document generation candidate: PDFMake 0.3.16 and docx 9.16.2, resolved by read-only disposable CI workflow 47798881860. Both formats derive from one explicit customer-only document model. Draft downloads are real binary files. Issued retrieval deliberately requires the original stored bytes and is not yet implemented. Document extraction, visual layout and issuance acceptance remain open.
+
+Workflow 47798881888 verified 71 automated tests, but the second quotation browser stage failed because the parent load callback unmounted the workspace after save. The parent now updates its quotation summary and lead version in place; assertions retained.
