@@ -10,7 +10,8 @@ import { DatasheetService } from "./datasheet.service.js";
 import { EngineeringModule } from "../engineering/engineering.module.js";
 import { QuoteController } from "./quote.controller.js";
 import { QuoteService } from "./quote.service.js";
+import { QuoteDelivery } from "./quote-delivery.js";
 
 // Module boundaries F, G, K–M: BOQ, Quotes, Catalog, Suppliers and RFQs.
-@Module({ imports: [EngineeringModule], controllers: [BoqController, CatalogController, RfqController, DatasheetController, QuoteController], providers: [BoqService, CatalogService, RfqService, DatasheetService, QuoteService] })
+@Module({ imports: [EngineeringModule], controllers: [BoqController, CatalogController, RfqController, DatasheetController, QuoteController], providers: [BoqService, CatalogService, RfqService, DatasheetService, QuoteService, QuoteDelivery] })
 export class CommercialModule {}

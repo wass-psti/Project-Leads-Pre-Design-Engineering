@@ -1,13 +1,15 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@plpde/database";
-import { priceBoqLine, quoteTotals, summarizeBoq } from "@plpde/domain";
+import { convertCurrency, MissingFxRateError, priceBoqLine, quoteTotals, summarizeBoq } from "@plpde/domain";
 import { DatabaseService } from "../../database/database.module.js";
 import { writeAudit } from "../lead-management/shared.js";
 import { BoqService } from "./boq.service.js";
 import { decimalText } from "./boq-helpers.js";
-import type { QuoteDraftDto, QuoteTaxDto, QuoteUpdateDto } from "./quote.dto.js";
+import type { QuoteActionDto, QuoteDecisionDto, QuoteDraftDto, QuotePolicyDto, QuoteSendDto, QuoteTaxDto, QuoteUpdateDto } from "./quote.dto.js";
 import { renderQuotation } from "./quote-document.js";
 import type { CustomerContent } from "./quote-document.js";
+import { QuoteDelivery } from "./quote-delivery.js";
+import type { StagedQuoteFiles } from "./quote-delivery.js";
 
 const json=(value:unknown)=>JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 const include={lines:{where:{archivedAt:null},orderBy:{id:"asc" as const}}} satisfies Prisma.QuoteInclude;
@@ -18,6 +20,11 @@ function day(date:Date){
   return value("year")+"-"+value("month")+"-"+value("day");
 }
 const dateOnly=(text:string)=>new Date(text.slice(0,10)+"T00:00:00Z");
+function canonical(value:unknown):string{
+ if(Array.isArray(value))return "["+value.map(canonical).join(",")+"]";
+ if(value&&typeof value==="object")return "{"+Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>JSON.stringify(key)+":"+canonical(item)).join(",")+"}";
+ return JSON.stringify(value)??"null";
+}
 
 // Never return the raw database row or its internal financial snapshots to ordinary callers.
 function projection(row:Quote,commercial:boolean){
@@ -30,7 +37,7 @@ function projection(row:Quote,commercial:boolean){
 
 @Injectable()
 export class QuoteService {
-  constructor(private readonly database:DatabaseService,private readonly boq:BoqService){}
+  constructor(private readonly database:DatabaseService,private readonly boq:BoqService,private readonly delivery:QuoteDelivery){}
   private async access(tx:Prisma.TransactionClient,actorId?:string){
     const access=await this.boq.access(tx,actorId);
     if(!access.commercial)throw new ForbiddenException("Quotation preparation requires the existing commercial costing context.");
@@ -87,7 +94,9 @@ export class QuoteService {
       const access=await this.boq.access(tx,actorId);
       const lead=await this.lead(tx,leadId);
       const rows=await tx.quote.findMany({where:{leadId,archivedAt:null},include,orderBy:[{quoteNo:"asc"},{revision:"desc"}]});
-      return {commercial:access.commercial,admin:access.admin,leadVersion:lead.version,quotes:rows.map(row=>projection(row,access.commercial))};
+      const contacts=access.commercial&&lead.clientId?await tx.contact.findMany({where:{clientId:lead.clientId,archivedAt:null,email:{not:null}},select:{id:true,name:true,email:true,isPrimary:true},orderBy:[{isPrimary:"desc"},{name:"asc"}]}):[];
+      const policy=access.commercial?await this.policy(tx):null;
+      return {commercial:access.commercial,admin:access.admin,leadVersion:lead.version,contacts,policy,quotes:rows.map(row=>projection(row,access.commercial))};
     },{isolationLevel:"RepeatableRead"});
   }
   async preview(leadId:string,input:QuoteDraftDto,actorId?:string){
@@ -157,9 +166,126 @@ export class QuoteService {
     const tx=this.database.prisma;await this.boq.access(tx,actorId);
     const row=await this.get(tx,leadId,id);
     if(!row.customerSnapshot)throw new NotFoundException("Original customer quotation content is unavailable.");
-    if(row.sentAt)throw new ConflictException("Issued quotations must be retrieved from their original stored documents.");
+    if(row.sentAt)return this.delivery.download(row.id,format);
     const file=await renderQuotation(row.quoteNo+"-R"+row.revision,row.customerSnapshot as unknown as CustomerContent,format);
     return {filename:file.filename,mimeType:file.mimeType,contentBase64:file.bytes.toString("base64")};
+  }
+
+  private async policy(tx:Prisma.TransactionClient,now=new Date()){
+    const row=await tx.setting.findFirst({where:{key:"quote_policy",archivedAt:null,effectiveFrom:{lte:now}},orderBy:{effectiveFrom:"desc"}});
+    const value=row?.value as {approvalThreshold?:string|null;followUpDays?:number[];marginFloorPct?:string}|null|undefined;
+    return {approvalThreshold:value?.approvalThreshold??null,followUpDays:value?.followUpDays??[3,7,14],marginFloorPct:value?.marginFloorPct??"20",policyId:row?.id??null};
+  }
+  async configurePolicy(leadId:string,input:QuotePolicyDto,actorId?:string){
+    return this.database.prisma.$transaction(async tx=>{
+      const access=await this.access(tx,actorId);
+      if(!access.admin)throw new ForbiddenException("Quote policy configuration requires the existing synthetic Admin context.");
+      await this.lead(tx,leadId);
+      const approvalThreshold=input.approvalThreshold?.trim()?decimalText(input.approvalThreshold,"Approval threshold",true):null;
+      const marginFloorPct=decimalText(input.marginFloorPct,"Margin floor",true,3,4);
+      if(Number(marginFloorPct)>100||new Set(input.followUpDays).size!==input.followUpDays.length)throw new BadRequestException("Use a margin floor from zero to 100 and distinct follow-up days.");
+      const value={approvalThreshold,marginFloorPct,followUpDays:[...input.followUpDays].sort((a,b)=>a-b)};
+      const created=await tx.setting.createMany({data:[{key:"quote_policy",value,effectiveFrom:new Date(),createdById:access.actor,updatedById:access.actor}],skipDuplicates:true});
+      if(!created.count)throw new ConflictException("A quote policy was saved at the same instant. Retry.");
+      const policy=await this.policy(tx);
+      await writeAudit(tx,{actorId:access.actor,action:"quote.policy.updated",entityType:"lead",entityId:leadId,diff:json(value)});
+      return policy;
+    });
+  }
+  private async currentDraft(tx:Prisma.TransactionClient,row:Quote,leadVersion:number,actor:string|null){
+    if(!row.customerSnapshot||row.sentAt)throw new ConflictException("Quotation is not an editable draft.");
+    const snapshot=row.customerSnapshot as unknown as CustomerContent;
+    const input={leadVersion,showNotes:row.showNotes,validityDate:snapshot.validityDate,paymentTerms:row.paymentTerms,deliveryTerms:row.deliveryTerms,exclusions:row.exclusions,letterheadName:snapshot.letterheadName,letterheadAddress:snapshot.letterheadAddress};
+    const result=await this.calculate(tx,row.leadId,input);
+    const fields=this.fields(result,input,actor);
+    if(canonical(result.customer)!==canonical(row.customerSnapshot)||row.markupPctSnapshot.toString()!==fields.markupPctSnapshot||!row.costTotal?.eq(fields.costTotal)||!row.marginTotal?.eq(fields.marginTotal))throw new ConflictException("BOQ, client or pricing changed. Refresh the draft before approval or issue.");
+    return {result,fields,snapshot};
+  }
+  private async approval(tx:Prisma.TransactionClient,result:Awaited<ReturnType<QuoteService["calculate"]>>){
+    const policy=await this.policy(tx,result.context.calculationDate);
+    if(policy.approvalThreshold===null)return {required:false,policy,baseTotal:null};
+    const context=result.context;
+    try{
+      const baseTotal=convertCurrency(result.money!.grandTotal,context.quoteCurrencyCode,context.baseCurrencyCode,context.rates,context.calculationDate,context.baseCurrencyCode);
+      return {required:baseTotal.gt(policy.approvalThreshold),policy,baseTotal:baseTotal.toString()};
+    }catch(error){if(error instanceof MissingFxRateError)throw new BadRequestException("Approval threshold requires an effective base-currency FX rate.");throw error;}
+  }
+  private async claimQuote(tx:Prisma.TransactionClient,row:Quote,version:number,status:Quote["status"],actor:string|null){
+    const changed=await tx.quote.updateMany({where:{id:row.id,leadId:row.leadId,version,status,archivedAt:null},data:{version:{increment:1},updatedById:actor}});
+    if(changed.count!==1)throw new ConflictException("Quotation version or status changed.");
+  }
+  async approvalAction(leadId:string,id:string,input:QuoteActionDto,action:"request"|"approve"|"return",actorId?:string){
+    return this.database.prisma.$transaction(async tx=>{
+      const access=await this.access(tx,actorId);
+      if(action==="approve"&&!access.admin)throw new ForbiddenException("Quote approval requires the existing synthetic Admin context.");
+      await this.claimLead(tx,leadId,input.leadVersion,access.actor);
+      const row=await this.get(tx,leadId,id);
+      await this.claimQuote(tx,row,input.version,action==="request"?"DRAFT":"PENDING_APPROVAL",access.actor);
+      let evidence:Prisma.InputJsonValue={};
+      if(action!=="return"){
+        const {result}=await this.currentDraft(tx,row,input.leadVersion+1,access.actor);
+        const approval=await this.approval(tx,result);
+        if(action==="request"&&!approval.required)throw new BadRequestException("Quotation is below the configured approval threshold.");
+        evidence=json({approvedVersion:input.version+1,policyId:approval.policy.policyId,baseTotal:approval.baseTotal});
+      }
+      await tx.quote.update({where:{id},data:{status:action==="request"?"PENDING_APPROVAL":"DRAFT"}});
+      await writeAudit(tx,{actorId:access.actor,action:action==="approve"?"quote.approved":action==="request"?"quote.approval.requested":"quote.approval.returned",entityType:"quote",entityId:id,diff:evidence});
+      return {leadVersion:input.leadVersion+1,quote:projection(await this.get(tx,leadId,id),true)};
+    });
+  }
+  async send(leadId:string,id:string,input:QuoteSendDto,actorId?:string){
+    const files:StagedQuoteFiles=[];
+    try{
+      return await this.database.prisma.$transaction(async tx=>{
+        const access=await this.access(tx,actorId),actor=access.actor;
+        if(!actor)throw new ForbiddenException("Select an existing commercial test operator.");
+        await this.claimLead(tx,leadId,input.leadVersion,actor);
+        const row=await this.get(tx,leadId,id);await this.claimQuote(tx,row,input.version,"DRAFT",actor);
+        const {result,fields,snapshot}=await this.currentDraft(tx,row,input.leadVersion+1,actor);
+        if(!snapshot.letterheadName.trim())throw new BadRequestException("Configure a quotation letterhead name.");
+        const contact=await tx.contact.findFirst({where:{id:input.contactId,clientId:result.lead.clientId??"",archivedAt:null}});
+        if(!contact?.email)throw new BadRequestException("Select a contact belonging to the quotation client.");
+        this.delivery.assertRecipient(contact.email);
+        const approval=await this.approval(tx,result);
+        if(approval.required){
+          const log=await tx.auditLog.findFirst({where:{entityType:"quote",entityId:id,action:"quote.approved",archivedAt:null},orderBy:[{createdAt:"desc"},{id:"desc"}]});
+          const evidence=log?.diff as {approvedVersion?:number;policyId?:string|null;baseTotal?:string|null}|null|undefined;
+          if(evidence?.approvedVersion!==row.version||evidence.policyId!==approval.policy.policyId||evidence.baseTotal!==approval.baseTotal)throw new ConflictException("Request and record quotation approval before issue.");
+        }
+        const reference=row.quoteNo+"-R"+row.revision;
+        await this.delivery.stage(id,reference,snapshot,files);
+        const documentFileId=await this.delivery.persist(tx,id,files,actor);
+        const sentAt=new Date();
+        const previous=await tx.quote.findMany({where:{quoteNo:row.quoteNo,leadId,revision:{lt:row.revision},sentAt:{not:null},status:{not:"SUPERSEDED"},archivedAt:null},select:{id:true,version:true}});
+        for(const old of previous){
+          await tx.quote.update({where:{id:old.id},data:{status:"SUPERSEDED",version:{increment:1},updatedById:actor}});
+          await tx.quoteFollowUp.updateMany({where:{quoteId:old.id,status:"SCHEDULED"},data:{status:"CANCELLED",version:{increment:1},updatedById:actor}});
+          await writeAudit(tx,{actorId:actor,action:"quote.superseded",entityType:"quote",entityId:old.id,diff:{replacementId:id}});
+        }
+        await tx.quote.update({where:{id},data:{...fields,status:"SENT",sentAt,sentById:actor,documentFileId}});
+        if(approval.policy.followUpDays.length)await tx.quoteFollowUp.createMany({data:approval.policy.followUpDays.map(days=>({leadId,quoteId:id,assignedToId:actor,scheduledAt:new Date(sentAt.getTime()+days*86400000),createdById:actor,updatedById:actor}))});
+        // External mailbox delivery is last. Production exactly-once dispatch is deliberately not certified.
+        const delivery=await this.delivery.deliver(contact.email,reference,files);
+        await tx.post.create({data:{leadId,authorId:actor,kind:"SYSTEM",body:"Quotation "+reference+" sent to disposable mailbox.",createdById:actor,updatedById:actor}});
+        await writeAudit(tx,{actorId:actor,action:"quote.sent.synthetic",entityType:"quote",entityId:id,diff:json(delivery)});
+        return {leadVersion:input.leadVersion+1,quote:projection(await this.get(tx,leadId,id),true),delivery};
+      },{timeout:90000});
+    }catch(error){await this.delivery.cleanup(files);throw error;}
+  }
+  async decide(leadId:string,id:string,input:QuoteDecisionDto,actorId?:string){
+    return this.database.prisma.$transaction(async tx=>{
+      const access=await this.access(tx,actorId),actor=access.actor;
+      if(!actor)throw new ForbiddenException("Select an existing commercial test operator.");
+      await this.claimLead(tx,leadId,input.leadVersion,actor);
+      const row=await this.get(tx,leadId,id);
+      if(!row.sentAt||!row.validityDate||row.validityDate.toISOString().slice(0,10)<day(new Date()))throw new ConflictException("Only a current valid sent quotation can be accepted or rejected.");
+      await this.claimQuote(tx,row,input.version,"SENT",actor);
+      await tx.quote.update({where:{id},data:{status:input.status,acceptedAt:input.status==="ACCEPTED"?new Date():null}});
+      await tx.quoteFollowUp.updateMany({where:{quoteId:id,status:"SCHEDULED"},data:{status:"CANCELLED",version:{increment:1},updatedById:actor}});
+      await tx.post.create({data:{leadId,authorId:actor,kind:"SYSTEM",body:"Quotation "+row.quoteNo+"-R"+row.revision+" "+input.status.toLowerCase()+".",createdById:actor,updatedById:actor}});
+      await writeAudit(tx,{actorId:actor,action:"quote."+input.status.toLowerCase(),entityType:"quote",entityId:id,diff:json({status:input.status,note:input.note??null})});
+      return {leadVersion:input.leadVersion+1,quote:projection(await this.get(tx,leadId,id),true)};
+    });
   }
   async configureTax(leadId:string,input:QuoteTaxDto,actorId?:string){
     return this.database.prisma.$transaction(async tx=>{

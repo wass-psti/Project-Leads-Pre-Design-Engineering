@@ -2659,6 +2659,150 @@
           "Quotations"
         ]
       }
+    },
+    "/api/v1/leads/{leadId}/quotes/policy": {
+      "post": {
+        "operationId": "QuoteController_configurePolicy",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/quotes/{id}/request-approval": {
+      "post": {
+        "operationId": "QuoteController_requestApproval",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/quotes/{id}/approve": {
+      "post": {
+        "operationId": "QuoteController_approve",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/quotes/{id}/return-draft": {
+      "post": {
+        "operationId": "QuoteController_returnDraft",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/quotes/{id}/send": {
+      "post": {
+        "operationId": "QuoteController_send",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/quotes/{id}/decision": {
+      "post": {
+        "operationId": "QuoteController_decide",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
     }
   },
   "info": {

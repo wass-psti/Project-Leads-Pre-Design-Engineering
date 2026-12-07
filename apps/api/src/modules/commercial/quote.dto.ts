@@ -1,4 +1,4 @@
-import { IsBoolean, IsDateString, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from "class-validator";
 
 export class QuoteDraftDto {
   @IsInt() @Min(1) leadVersion!: number;
@@ -19,4 +19,21 @@ export class QuoteTaxDto {
   @IsString() @MaxLength(120) name!: string;
   @IsString() @MaxLength(12) ratePct!: string;
   @IsDateString({strict:true}) effectiveFrom!: string;
+}
+
+export class QuoteActionDto {
+ @IsInt() @Min(1) version!: number;
+ @IsInt() @Min(1) leadVersion!: number;
+}
+export class QuoteSendDto extends QuoteActionDto {
+ @IsUUID() contactId!: string;
+}
+export class QuoteDecisionDto extends QuoteActionDto {
+ @IsIn(["ACCEPTED","REJECTED"]) status!: "ACCEPTED"|"REJECTED";
+ @IsOptional() @IsString() @MaxLength(2000) note?: string | null;
+}
+export class QuotePolicyDto {
+ @IsOptional() @IsString() @MaxLength(24) approvalThreshold?: string | null;
+ @IsArray() @ArrayMaxSize(12) @IsInt({each:true}) @Min(1,{each:true}) @Max(365,{each:true}) followUpDays!: number[];
+ @IsString() @MaxLength(12) marginFloorPct!: string;
 }

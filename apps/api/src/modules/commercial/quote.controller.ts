@@ -1,6 +1,6 @@
 import { Body,Controller,Get,Headers,Param,ParseUUIDPipe,Patch,Post } from "@nestjs/common";
 import { ApiHeader,ApiTags } from "@nestjs/swagger";
-import { QuoteDraftDto,QuoteTaxDto,QuoteUpdateDto } from "./quote.dto.js";
+import { QuoteActionDto,QuoteDecisionDto,QuoteDraftDto,QuotePolicyDto,QuoteSendDto,QuoteTaxDto,QuoteUpdateDto } from "./quote.dto.js";
 import { QuoteService } from "./quote.service.js";
 
 @ApiTags("Quotations")
@@ -39,5 +39,34 @@ export class QuoteController {
  @Post("tax-rules")
  configureTax(@Param("leadId",ParseUUIDPipe) leadId:string,@Body() input:QuoteTaxDto,@Headers("x-actor-id") actorId?:string){
   return this.quotes.configureTax(leadId,input,actorId);
+ }
+ @Post("policy")
+ configurePolicy(@Param("leadId",ParseUUIDPipe) leadId:string,@Body() input:QuotePolicyDto,@Headers("x-actor-id") actorId?:string){
+  return this.quotes.configurePolicy(leadId,input,actorId);
+ }
+
+ @Post(":id/request-approval")
+ requestApproval(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("id",ParseUUIDPipe) id:string,@Body() input:QuoteActionDto,@Headers("x-actor-id") actorId?:string){
+  return this.quotes.approvalAction(leadId,id,input,"request",actorId);
+ }
+
+ @Post(":id/approve")
+ approve(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("id",ParseUUIDPipe) id:string,@Body() input:QuoteActionDto,@Headers("x-actor-id") actorId?:string){
+  return this.quotes.approvalAction(leadId,id,input,"approve",actorId);
+ }
+
+ @Post(":id/return-draft")
+ returnDraft(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("id",ParseUUIDPipe) id:string,@Body() input:QuoteActionDto,@Headers("x-actor-id") actorId?:string){
+  return this.quotes.approvalAction(leadId,id,input,"return",actorId);
+ }
+
+ @Post(":id/send")
+ send(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("id",ParseUUIDPipe) id:string,@Body() input:QuoteSendDto,@Headers("x-actor-id") actorId?:string){
+  return this.quotes.send(leadId,id,input,actorId);
+ }
+
+ @Post(":id/decision")
+ decide(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("id",ParseUUIDPipe) id:string,@Body() input:QuoteDecisionDto,@Headers("x-actor-id") actorId?:string){
+  return this.quotes.decide(leadId,id,input,actorId);
  }
 }
