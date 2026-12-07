@@ -104,6 +104,7 @@ jobs:
           --health-retries 5
     env:
       CI: "true"
+      PLPDE_SYNTHETIC_COSTING: "true"
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/plpde?schema=public
       S3_ENDPOINT: http://127.0.0.1:9000
       S3_BUCKET: plpde-ci-photos

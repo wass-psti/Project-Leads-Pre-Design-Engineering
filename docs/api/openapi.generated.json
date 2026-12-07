@@ -1325,6 +1325,294 @@
           "Site visit photos"
         ]
       }
+    },
+    "/api/v1/leads/{leadId}/boq": {
+      "get": {
+        "operationId": "BoqController_get",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/boq/lines": {
+      "post": {
+        "operationId": "BoqController_create",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/boq/lines/{lineId}": {
+      "patch": {
+        "operationId": "BoqController_update",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/boq/lines/{lineId}/archive": {
+      "post": {
+        "operationId": "BoqController_archive",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/boq/order": {
+      "put": {
+        "operationId": "BoqController_reorder",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/boq/currency": {
+      "patch": {
+        "operationId": "BoqController_currency",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/boq/import/preview": {
+      "post": {
+        "operationId": "BoqController_preview",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/boq/import": {
+      "post": {
+        "operationId": "BoqController_importRows",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/boq/clone": {
+      "post": {
+        "operationId": "BoqController_clone",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/boq/history": {
+      "get": {
+        "operationId": "BoqController_history",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/boq/fx": {
+      "post": {
+        "operationId": "BoqController_fx",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/boq/configuration": {
+      "post": {
+        "operationId": "BoqController_configuration",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
     }
   },
   "info": {

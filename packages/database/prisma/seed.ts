@@ -365,7 +365,8 @@ async function seed() {
           { key: "markup_pct", value: 35, effectiveFrom: seedEffectiveFrom },
           { key: "base_currency", value: "PHP", effectiveFrom: seedEffectiveFrom },
           { key: "quote_validity_days", value: 30, effectiveFrom: seedEffectiveFrom },
-          { key: "stale_lead_days", value: 14, effectiveFrom: seedEffectiveFrom }
+          { key: "stale_lead_days", value: 14, effectiveFrom: seedEffectiveFrom },
+          { key: "boq_stale_price_days", value: 90, effectiveFrom: seedEffectiveFrom }
         ],
         skipDuplicates: true
       });
