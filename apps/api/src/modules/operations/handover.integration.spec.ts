@@ -93,4 +93,28 @@ describe.skipIf(!enabled)("CP-PL-PDE-01H.1 purchase order and handover",()=>{
     await send(endpoint+"/purchase-orders","POST",input(after.leadVersion),409);
     expect(await send(endpoint)).toEqual(after);
   });
+  it("rejects stale and prematurely supplied lead versions without modifying handover",async()=>{
+    const before=await send(endpoint);
+    for(const version of [Number(before.leadVersion)-1,Number(before.leadVersion)+1]){
+      await send(endpoint+"/manager","PATCH",{leadVersion:version,projectManagerId:admin},409);
+    }
+    expect(await send(endpoint)).toEqual(before);
+  });
+  it("serializes a simultaneous stage transition and handover mutation",async()=>{
+    const before=await send(endpoint);
+    const results=await Promise.all([
+      request("/leads/"+leadId+"/stage","POST",{version:before.leadVersion,stageKey:"engineering"}),
+      request(endpoint+"/manager","PATCH",{leadVersion:before.leadVersion,projectManagerId:admin})
+    ]);
+    const stageWon=results[0]!.status===201;
+    expect(results.map(row=>row.status)).toEqual(stageWon?[201,409]:[409,200]);
+    const after=await send(endpoint);
+    expect(after.leadVersion).toBe(Number(before.leadVersion)+1);
+    expect(after.stageKey).toBe(stageWon?"engineering":"po_received");
+    expect(record(after.handover).projectManagerId).toBe(stageWon?manager:admin);
+    if(stageWon){
+      await send(endpoint+"/manager","PATCH",{leadVersion:after.leadVersion,projectManagerId:admin},409);
+      expect(await send(endpoint)).toEqual(after);
+    }
+  });
 });
