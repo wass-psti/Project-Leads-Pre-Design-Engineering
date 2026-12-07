@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-
-// Module boundaries H–J: Activity, Documents and Tasks.
-@Module({})
+import { CollaborationController } from "./collaboration.controller.js";
+import { CollaborationService } from "./collaboration.service.js";
+@Module({controllers:[CollaborationController],providers:[CollaborationService]})
 export class CollaborationModule {}

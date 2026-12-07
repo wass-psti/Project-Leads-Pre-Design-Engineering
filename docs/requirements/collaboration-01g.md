@@ -1,0 +1,20 @@
+# CP-PL-PDE-01G — Collaboration (open)
+
+Baseline 6b6b96c475d5888912023c341511fd187d8f5561 / 47803898553: 80 tests, 14 gates, 44 stages, seven scenarios.
+
+| Original requirement | Current implementation candidate / outstanding |
+|---|---|
+| H1 | Threaded posts, structured mentions, reactions, pin, author-attributed 15-minute edit; UI and tests pending |
+| H2 | Native post attachments, preview and datasheet links pending |
+| H3 | In-app mentions, replies, task assignment, stage notifications, preferences and read state API; due scheduler and UI pending; production email explicitly deferred |
+| H4 | Task sourcePostId retained; conversion UI/test pending |
+| H5 | Unicode normalized substring search and labeled deterministic extractive summary, no automatic writes; document search pending |
+| H6 | StageHistory and selected RFQ audit actions projected without raw financial diff; existing quote/follow-up posts retained; handover deferred to 01H |
+| I1 | Four entity libraries, categories and document versions pending |
+| I2 | Templates pending; reuse existing quotation generation |
+| I3 | Closed-lead knowledge pending |
+| J1 | Existing Task model reused for CRUD, subtasks, assignment, status and workload; UI/tests pending |
+| J2 | Lead-serialized relationship validation; Gantt pending (task start date not present in schema) |
+| J3 | Derived events and ICS fallback pending; original section 11 external Graph/Google calendar is optional at launch and no live account connection authorized |
+
+Everyone means active lead assignees, plus explicit selected mentions. Operator header is audit attribution, not authenticated identity; existing synthetic boundary retained. No production email, production resources, training loops, new database migration or dependency in this candidate. Native object storage remains required for uploaded files. Do not close until all applicable criteria pass.

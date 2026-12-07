@@ -39,3 +39,7 @@ Workflow 47801505511 (ae29456bee3c4f95a0ea14a94ce1b5cd29fdf111) passed 79 tests,
 Cross-module acceptance correction: client quote metrics now select the latest non-draft/non-pending revision before applying the existing Sent/Accepted reporting filter. A replacement draft must not remove a currently issued quote from the client totals. Existing quotation integration cases additionally assert quoted-stage rejection before send, successful quoted-stage transition after send, PO-stage rejection before acceptance, successful PO-stage transition after acceptance, and client metrics before/after replacement issuance. No pipeline gate implementation or reporting formula changed. Recertification pending.
 
 Display parity correction: the server derives a two-decimal selling-unit display string using the existing document decimal formatter for both draft preview and saved quote reads, without rounding the exact persisted price. The browser verifies 135.00 while the existing API calculation test retains the exact 135 value. No new dependency or storage field.
+
+## Functional closure
+
+CP-PL-PDE-01F and 01F.1 certified on 6b6b96c475d5888912023c341511fd187d8f5561 / 47803898553: 80/80 automated tests, 14/14 gates, 44/44 Chromium stages, seven scenarios. Production email and live customer/supplier delivery explicitly deferred by user. Disposable mailbox acceptance retained. Earlier candidate wording records history.

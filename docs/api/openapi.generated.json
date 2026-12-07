@@ -2945,6 +2945,322 @@
           "Pre-bid and tenders"
         ]
       }
+    },
+    "/api/v1/leads/{leadId}/activity": {
+      "get": {
+        "operationId": "CollaborationController_activity",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      },
+      "post": {
+        "operationId": "CollaborationController_createPost",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/activity/{id}": {
+      "patch": {
+        "operationId": "CollaborationController_editPost",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/activity/{id}/reaction": {
+      "post": {
+        "operationId": "CollaborationController_reaction",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/activity/{id}/pin": {
+      "post": {
+        "operationId": "CollaborationController_pin",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/activity/{id}/summary": {
+      "get": {
+        "operationId": "CollaborationController_summarize",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/work-tasks": {
+      "get": {
+        "operationId": "CollaborationController_tasks",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      },
+      "post": {
+        "operationId": "CollaborationController_createTask",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/work-tasks/{id}": {
+      "patch": {
+        "operationId": "CollaborationController_editTask",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
+    "/api/v1/collaboration/workload": {
+      "get": {
+        "operationId": "CollaborationController_workload",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
+    "/api/v1/collaboration/notifications": {
+      "get": {
+        "operationId": "CollaborationController_inbox",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
+    "/api/v1/collaboration/notifications/preferences": {
+      "patch": {
+        "operationId": "CollaborationController_preferences",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
+    "/api/v1/collaboration/notifications/{id}": {
+      "patch": {
+        "operationId": "CollaborationController_read",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Collaboration"
+        ]
+      }
     }
   },
   "info": {

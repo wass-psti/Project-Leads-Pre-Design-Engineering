@@ -1,3 +1,4 @@
+import { notify } from "../collaboration/notifications.js";
 import {
   BadRequestException,
   ConflictException,
@@ -809,6 +810,7 @@ export class LeadsService {
           reason: stageReason
         }
       });
+      await notify(tx,lead.assignees.map(row=>row.userId),"stage","lead",id,{leadId:id,stage:target.key},actor);
       await writeAudit(tx, {
         actorId: actor,
         action: "lead.stage.changed",
