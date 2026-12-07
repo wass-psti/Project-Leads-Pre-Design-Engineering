@@ -223,10 +223,17 @@ export class EngineeringService {
     };
   }
 
+  // Serialize sign-off changes with the existing version-checked pipeline transition.
+  // The lead version increment and deliverable write share a transaction.
+  private async touchTechnicalReviewLead(tx: Prisma.TransactionClient, leadId: string, actor: string | null) {
+    ensureUpdated((await tx.lead.updateMany({ where: { id: leadId, archivedAt: null }, data: { updatedById: actor, version: { increment: 1 } } })).count);
+  }
+
   async createDeliverable(leadId: string, input: DeliverableDto, actorId?: string) {
     return this.database.prisma.$transaction(async (tx) => {
       const actor = await resolveActor(tx, actorId);
       await this.requireLead(tx, leadId);
+      if (input.kind.trim() === technicalReviewKind) await this.touchTechnicalReviewLead(tx, leadId, actor);
       const data = await this.deliverableData(tx, leadId, input);
       const item = await tx.designDeliverable.create({ data: { ...data, leadId, createdById: actor, updatedById: actor } });
       await writeAudit(tx, { actorId: actor, action: "engineering.deliverable.created", entityType: "design_deliverable", entityId: item.id, diff: snapshot(item) });
@@ -240,6 +247,7 @@ export class EngineeringService {
       await this.requireLead(tx, leadId);
       const before = await tx.designDeliverable.findFirst({ where: { id, leadId, archivedAt: null } });
       if (!before) throw new NotFoundException("Design deliverable not found.");
+      if (before.kind === technicalReviewKind || input.kind.trim() === technicalReviewKind) await this.touchTechnicalReviewLead(tx, leadId, actor);
       const data = await this.deliverableData(tx, leadId, input, before);
       ensureUpdated((await tx.designDeliverable.updateMany({ where: { id, leadId, version: input.version, archivedAt: null },
         data: { ...data, updatedById: actor, version: { increment: 1 } } })).count);

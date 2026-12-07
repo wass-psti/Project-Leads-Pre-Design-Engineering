@@ -89,8 +89,8 @@ export function EngineeringWorkspace({ leadId, users, onLeadChanged }: { leadId:
         setBrief(briefFrom(value.lead));
         setTemplateId(value.lead.disciplineTemplateId ?? "");
         setRequireReview(value.technicalReview.required);
-        onLeadChanged(value.lead.version, value.lead.standards);
       }
+      onLeadChanged(value.lead.version, value.lead.standards);
       reset?.();
       setNotice(success);
     } catch (reason) {
