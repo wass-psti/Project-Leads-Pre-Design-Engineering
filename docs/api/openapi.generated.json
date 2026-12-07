@@ -1991,6 +1991,316 @@
           "Catalog and suppliers"
         ]
       }
+    },
+    "/api/v1/rfqs/access": {
+      "get": {
+        "operationId": "RfqController_availability",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
+    },
+    "/api/v1/rfqs": {
+      "get": {
+        "operationId": "RfqController_list",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      },
+      "post": {
+        "operationId": "RfqController_create",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
+    },
+    "/api/v1/rfqs/{id}": {
+      "patch": {
+        "operationId": "RfqController_update",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
+    },
+    "/api/v1/rfqs/{id}/document": {
+      "get": {
+        "operationId": "RfqController_document",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
+    },
+    "/api/v1/rfqs/{id}/send": {
+      "post": {
+        "operationId": "RfqController_send",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
+    },
+    "/api/v1/rfqs/{id}/reply": {
+      "patch": {
+        "operationId": "RfqController_reply",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
+    },
+    "/api/v1/rfqs/{id}/reply/preview": {
+      "post": {
+        "operationId": "RfqController_previewImport",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
+    },
+    "/api/v1/rfqs/{id}/reply/import": {
+      "post": {
+        "operationId": "RfqController_importReply",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
+    },
+    "/api/v1/rfqs/{id}/finalize": {
+      "post": {
+        "operationId": "RfqController_finalize",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
+    },
+    "/api/v1/rfqs/{id}/cancel": {
+      "post": {
+        "operationId": "RfqController_cancel",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
+    },
+    "/api/v1/rfqs/compare/{leadId}": {
+      "get": {
+        "operationId": "RfqController_compare",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
+    },
+    "/api/v1/rfqs/{id}/apply": {
+      "post": {
+        "operationId": "RfqController_apply",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Supplier RFQs"
+        ]
+      }
     }
   },
   "info": {

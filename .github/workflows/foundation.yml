@@ -113,6 +113,7 @@ jobs:
       S3_SECRET_ACCESS_KEY: plpde-disposable-ci-only
       CLAMD_HOST: 127.0.0.1
       CLAMD_PORT: "3310"
+      RFQ_TEST_MAIL_URL: http://127.0.0.1:8025
       API_PORT: "4000"
       NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
       NEXT_TELEMETRY_DISABLED: "1"
@@ -152,6 +153,7 @@ jobs:
       - name: Unit and PostgreSQL integration tests
         run: |
           bash scripts/start-ci-photo-services.sh
+          bash scripts/start-ci-rfq-mailbox.sh
           pnpm test
       - name: Production builds
         run: pnpm build
@@ -187,4 +189,4 @@ jobs:
           pnpm exec playwright test tests/browser/lead-workflow.spec.mjs tests/browser/site-photos.spec.mjs tests/browser/boq-workflow.spec.mjs tests/browser/catalog-workflow.spec.mjs --workers=1 --reporter=list
       - name: Remove disposable photo services
         if: always()
-        run: docker rm -fv plpde-ci-s3 plpde-ci-scanner 2>/dev/null || true
+        run: docker rm -fv plpde-ci-s3 plpde-ci-scanner plpde-ci-mail 2>/dev/null || true

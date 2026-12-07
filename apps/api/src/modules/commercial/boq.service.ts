@@ -93,7 +93,7 @@ export class BoqService {
     return (await tx.setting.findFirst({ where: { key, archivedAt: null, effectiveFrom: { lte: now } }, orderBy: { effectiveFrom: "desc" } }))?.value;
   }
 
-  private async context(tx: Prisma.TransactionClient, currencyCode: string | null) {
+  async context(tx: Prisma.TransactionClient, currencyCode: string | null) {
     const now = new Date();
     const [markup, base, stale, currencies, rates] = await Promise.all([
       this.setting(tx, "markup_pct", now), this.setting(tx, "base_currency", now), this.setting(tx, "boq_stale_price_days", now),
@@ -138,7 +138,7 @@ export class BoqService {
     return this.database.prisma.$transaction(async (tx) => (await this.workspace(tx, id, await this.access(tx, actorId))).response, { isolationLevel: "RepeatableRead" });
   }
 
-  private async mutate(id: string, version: number, actorId: string | undefined, action: string,
+  async mutate(id: string, version: number, actorId: string | undefined, action: string,
     operation: (tx: Prisma.TransactionClient, access: Access, dates: PriceDates) => Promise<void>) {
     return this.database.prisma.$transaction(async (tx) => {
       const access = await this.access(tx, actorId);
