@@ -306,7 +306,7 @@ export class LeadsService {
         if (!site) throw new BadRequestException("Select a site belonging to the chosen client.");
       }
 
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261207, 1)`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(20261207, 1)`;
       const yearPrefix = `LD-${new Date().getUTCFullYear()}-`;
       const lastLead = await tx.lead.findFirst({
         where: { leadNo: { startsWith: yearPrefix } },
