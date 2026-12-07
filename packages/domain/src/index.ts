@@ -16,3 +16,6 @@ export type { BoqPricingContext, BoqPrice, BoqPriceInput } from "./boq-pricing.j
 export { quoteTotals } from "./quote-pricing.js";
 
 export { purchaseOrderVariance } from "./handover-pricing.js";
+
+export { reconcileProcurement, projectProcurement } from "./procurement.js";
+export type { ProcurementBoqLine, ProcurementQuote, ProcurementRow, ProcurementModel } from "./procurement.js";

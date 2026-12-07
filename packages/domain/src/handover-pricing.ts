@@ -47,13 +47,8 @@ function storedMoney(value: Decimal): Decimal {
   return rounded;
 }
 
-// FR-N2, R3: only the accepted quote's stored FX data is used.
-export function purchaseOrderVariance(input: PurchaseOrderVarianceInput) {
-  const po = amount(input.amount);
-  const quote = amount(input.quoteGrandTotal);
-  const from = currency(input.currencyCode);
-  const to = currency(input.quoteCurrencyCode);
-  const snapshot = record(input.fxSnapshot);
+export function readIssuedFxSnapshot(fxSnapshot: unknown, to: string) {
+  const snapshot = record(fxSnapshot);
   if (currency(snapshot.quoteCurrencyCode) !== to) {
     throw new Error("FX snapshot does not match the accepted quotation currency.");
   }
@@ -72,6 +67,16 @@ export function purchaseOrderVariance(input: PurchaseOrderVarianceInput) {
       effectiveDate: snapshotDate(rate.effectiveDate)
     };
   });
+  return {rates, calculationDate:date, baseCurrencyCode:base};
+}
+
+// FR-N2, R3: only the accepted quote's stored FX data is used.
+export function purchaseOrderVariance(input: PurchaseOrderVarianceInput) {
+  const po = amount(input.amount);
+  const quote = amount(input.quoteGrandTotal);
+  const from = currency(input.currencyCode);
+  const to = currency(input.quoteCurrencyCode);
+  const {rates, calculationDate:date, baseCurrencyCode:base} = readIssuedFxSnapshot(input.fxSnapshot,to);
   const converted = storedMoney(convertCurrency(po.toString(), from, to, rates, date, base));
   const variance = storedMoney(converted.minus(quote));
   const noteRequired = !variance.isZero();
