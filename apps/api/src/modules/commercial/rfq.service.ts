@@ -199,7 +199,7 @@ export class RfqService{
    const tx=this.database.prisma;await this.access(tx,actorId);
    const rows=await tx.supplier.findMany({where:{archivedAt:null},select:{id:true,name:true,rfqs:{where:{archivedAt:null,sentAt:{not:null}},select:{sentAt:true,replyReceivedAt:true,leadId:true,lead:{select:{archivedAt:true}}}}}});
    const ids=[...new Set(rows.flatMap(row=>row.rfqs.filter(rfq=>!rfq.lead.archivedAt).map(rfq=>rfq.leadId)))];
-   const offers=[];
+   const offers:Awaited<ReturnType<RfqService["compare"]>>["offers"]=[];
    for(const leadId of ids)offers.push(...(await this.compare(leadId,actorId)).offers);
    return rows.map(row=>{
      const replied=row.rfqs.filter(rfq=>rfq.replyReceivedAt!==null);
