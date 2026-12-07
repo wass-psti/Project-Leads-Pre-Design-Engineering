@@ -1,4 +1,5 @@
 "use client";
+import { DocumentLibrary } from "@/components/document-library";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -390,6 +391,7 @@ export default function ClientDetailPage() {
           <section className="mt-5"><h2 className="mb-3 font-heading text-lg font-semibold">Purchase orders</h2><div className="table-scroll"><table className="data-table"><thead><tr><th>PO number</th><th>Lead</th><th>PO date</th><th>Amount</th></tr></thead><tbody>{allPurchaseOrders.map((po) => <tr key={po.id}><td>{po.poNo}</td><td>{po.leadName}</td><td>{dateLabel(po.poDate)}</td><td className="tabular-nums">{po.amount} {po.currencyCode}</td></tr>)}</tbody></table></div>{!allPurchaseOrders.length && <p className="py-6 text-center text-sm text-muted">No purchase orders recorded for this client.</p>}</section>
         )}
       </Card>
+      <div className="mt-4"><DocumentLibrary ownerType="client" ownerId={clientId}/></div>
     </AppShell>
   );
 }

@@ -57,9 +57,9 @@ export class SitePhotoStorage {
     if (!response.ok) throw new Error("Photo storage cleanup failed.");
   }
 
-  downloadUrl(key: string, filename: string) {
+  downloadUrl(key: string, filename: string, inline = false) {
     return presign(config(), "GET", key, new Date(), 300, {
-      "response-content-disposition": "attachment; filename=\"" + filename.replace(/[^a-zA-Z0-9._-]/g, "_") + "\""
+      "response-content-disposition": (inline ? "inline" : "attachment") + "; filename=\"" + filename.replace(/[^a-zA-Z0-9._-]/g, "_") + "\""
     });
   }
 }

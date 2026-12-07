@@ -1,4 +1,5 @@
 "use client";
+import { DocumentLibrary } from "@/components/document-library";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -66,7 +67,7 @@ export default function LeadDetailPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "engineering" | "boq" | "checklist" | "history" | "quotes" | "activity" | "tasks">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "engineering" | "boq" | "checklist" | "history" | "quotes" | "activity" | "tasks" | "documents">("overview");
   const [form, setForm] = useState({
     name: "", designObjectives: "", dueDate: "", timelineStart: "", timelineEnd: "",
     scopeIn: "", scopeOut: "", standards: "", priority: "normal"
@@ -230,7 +231,7 @@ export default function LeadDetailPage() {
   if (!lead) return <AppShell><Card className="p-8"><p className="text-sm text-danger">{error || "Lead not found."}</p><Link className="table-link mt-3 inline-block" href="/leads">Back to leads</Link></Card></AppShell>;
 
   const doneTasks = lead.tasks.filter((task) => task.status === "DONE").length;
-  const tabs = [["overview", "Overview"], ["engineering", "Engineering"], ["boq", "BOQ"], ["checklist", `Checklist · ${doneTasks}/${lead.tasks.length}`], ["history", "History"], ["quotes", `Quotes · ${lead.quotes.length}`], ["activity","Activity"], ["tasks","Tasks"]] as const;
+  const tabs = [["overview", "Overview"], ["engineering", "Engineering"], ["boq", "BOQ"], ["checklist", `Checklist · ${doneTasks}/${lead.tasks.length}`], ["history", "History"], ["quotes", `Quotes · ${lead.quotes.length}`], ["activity","Activity"], ["tasks","Tasks"], ["documents","Documents"]] as const;
 
   return (
     <AppShell>
@@ -341,6 +342,7 @@ export default function LeadDetailPage() {
         )}
 
         {activeTab === "activity" && <ActivityWorkspace leadId={leadId} users={users} onTaskCreated={()=>void apiFetch<Task[]>("/leads/"+leadId+"/work-tasks").then(tasks=>setLead(current=>current?{...current,tasks}:current)).catch(()=>{})}/>}
+        {activeTab === "documents" && <DocumentLibrary ownerType="lead" ownerId={leadId}/>}
         {activeTab === "tasks" && <TaskWorkspace leadId={leadId} users={users} onChanged={tasks=>setLead(current=>current?{...current,tasks}:current)}/>}
         {activeTab === "history" && (
           <div className="grid gap-6 lg:grid-cols-2">
