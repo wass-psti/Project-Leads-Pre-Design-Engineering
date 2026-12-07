@@ -24,7 +24,7 @@ jobs:
       - id: state
         shell: bash
         run: |
-          if [[ -s pnpm-lock.yaml && -s packages/database/prisma/migrations/20261207000000_initial/migration.sql && -s docs/api/openapi.generated.json ]]; then
+          if [[ -s pnpm-lock.yaml && -s packages/database/prisma/migrations/20261207000000_initial/migration.sql && -s docs/api/openapi.generated.json ]] && grep -Fq 'runtime:24.22.3' pnpm-lock.yaml; then
             echo "needs_bootstrap=false" >> "$GITHUB_OUTPUT"
           else
             echo "needs_bootstrap=true" >> "$GITHUB_OUTPUT"
