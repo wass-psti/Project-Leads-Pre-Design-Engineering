@@ -141,6 +141,7 @@ export default function LeadDetailPage() {
 
   async function changeStage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!lead) return;
     setSaving(true);
     setStageError("");
     setError("");

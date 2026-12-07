@@ -100,12 +100,13 @@ export default function HomePage() {
           <h2 className="font-heading text-lg font-semibold">Workflow shortcuts</h2>
           <div className="mt-3 space-y-2">
             {[
-              ["Create a client", "Register an organization and its sites.", "/clients"],
-              ["Add a lead", "Capture a client opportunity and assign its owner.", "/leads"],
-              ["Review the pipeline", "Inspect stage distribution and blocked work.", "/pipeline"],
-              ["Manage team members", "Maintain the directory used for assignment.", "/settings/users"],
-              ["Configure lead types", "Edit required fields and default checklists.", "/settings/lead-types"]
-            ].map(([label, description, href]) => <Link className="block rounded-md border border-line p-3 hover:border-accent/40" href={href} key={label}><div className="text-sm font-semibold text-ink">{label}</div><div className="mt-1 text-xs text-muted">{description}</div></Link>)}
+              { label: "Create a client", description: "Register an organization and its sites.", href: "/clients" },
+              { label: "Add a lead", description: "Capture a client opportunity and assign its owner.", href: "/leads" },
+              { label: "Review the pipeline", description: "Inspect stage distribution and blocked work.", href: "/pipeline" },
+              { label: "Team workload", description: "Review open lead and task assignments.", href: "/workload" },
+              { label: "Manage team members", description: "Maintain the directory used for assignment.", href: "/settings/users" },
+              { label: "Configure lead types", description: "Edit required fields and default checklists.", href: "/settings/lead-types" }
+            ].map((item) => <Link className="block rounded-md border border-line p-3 hover:border-accent/40" href={item.href} key={item.href}><div className="text-sm font-semibold text-ink">{item.label}</div><div className="mt-1 text-xs text-muted">{item.description}</div></Link>)}
           </div>
         </Card>
       </div>
