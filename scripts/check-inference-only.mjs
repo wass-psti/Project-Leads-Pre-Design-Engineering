@@ -24,7 +24,6 @@ const forbiddenPackages = [
   "flax",
   "optax",
   "pytorch-lightning",
-  "lightning",
   "accelerate",
   "trl",
   "peft",

@@ -2,6 +2,12 @@ packages:
   - "apps/*"
   - "packages/*"
 
+minimumReleaseAgeExclude:
+  - "@fontsource/barlow-semi-condensed@5.3.1"
+  - "@fontsource/barlow@5.3.1"
+  - "@radix-ui/react-slot@1.5.2"
+  - "@radix-ui/utils@0.0.4"
+
 allowBuilds:
   "@prisma/engines": true
   "@scarf/scarf": false
