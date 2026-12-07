@@ -10,6 +10,9 @@ export class DocumentLibraryController{
  constructor(private readonly documents:DocumentLibraryService){}
  @Get(":type/:id")
  list(@Param("type")type:string,@Param("id",ParseUUIDPipe)id:string,@Query("q")query?:string,@Headers("x-actor-id")actorId?:string){return this.documents.list(type,id,actorId,query);}
+ // Register the specific catalog route before the generic multipart upload route.
+ @Post("post/:id/catalog/:productId")
+ associate(@Param("id",ParseUUIDPipe)id:string,@Param("productId",ParseUUIDPipe)productId:string,@Headers("x-actor-id")actorId?:string){return this.documents.associate(id,productId,actorId);}
  @Post(":type/:id/:kind/:version")
  @UseInterceptors(FileInterceptor("document",{limits:{fileSize:documentLimit,files:1,fields:0,parts:2}}))
  upload(@Param("type")type:string,@Param("id",ParseUUIDPipe)id:string,@Param("kind")kind:string,@Param("version",ParseIntPipe)version:number,@UploadedFile()file:PhotoUpload|undefined,@Headers("x-actor-id")actorId?:string){return this.documents.upload(type,id,kind,version,file,actorId);}
@@ -19,6 +22,4 @@ export class DocumentLibraryController{
  preview(@Param("type")type:string,@Param("id",ParseUUIDPipe)id:string,@Param("attachmentId",ParseUUIDPipe)attachmentId:string,@Headers("x-actor-id")actorId?:string){return this.documents.download(type,id,attachmentId,true,actorId);}
  @Get("post/:id/catalog-matches")
  matches(@Param("id",ParseUUIDPipe)id:string,@Headers("x-actor-id")actorId?:string){return this.documents.matches(id,actorId);}
- @Post("post/:id/catalog/:productId")
- associate(@Param("id",ParseUUIDPipe)id:string,@Param("productId",ParseUUIDPipe)productId:string,@Headers("x-actor-id")actorId?:string){return this.documents.associate(id,productId,actorId);}
 }

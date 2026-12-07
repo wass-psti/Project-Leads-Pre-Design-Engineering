@@ -3278,6 +3278,30 @@
         ]
       }
     },
+    "/api/v1/collaboration/documents/post/{id}/catalog/{productId}": {
+      "post": {
+        "operationId": "DocumentLibraryController_associate",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Document libraries"
+        ]
+      }
+    },
     "/api/v1/collaboration/documents/{type}/{id}/{kind}/{version}": {
       "post": {
         "operationId": "DocumentLibraryController_upload",
@@ -3366,30 +3390,6 @@
         ],
         "responses": {
           "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Document libraries"
-        ]
-      }
-    },
-    "/api/v1/collaboration/documents/post/{id}/catalog/{productId}": {
-      "post": {
-        "operationId": "DocumentLibraryController_associate",
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "description": "Optional active team member ID used for audit attribution.",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
             "description": ""
           }
         },
