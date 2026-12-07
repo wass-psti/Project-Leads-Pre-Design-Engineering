@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 const api = "http://localhost:4000/api/v1", web = "http://localhost:3000";
+test.use({ actionTimeout: 10_000 });
 
 test("CP-PL-PDE-01D BOQ pricing, import, clone and history", async ({page,request}) => {
   test.setTimeout(180_000);
@@ -25,8 +26,10 @@ test("CP-PL-PDE-01D BOQ pricing, import, clone and history", async ({page,reques
   await test.step("Create priced, zero and pending items with normalized units and notes",async()=>{
     await editor.getByLabel("Description",{exact:true}).fill("Browser PLC CPU");
     await editor.getByLabel("Quantity",{exact:true}).fill("2");
+    await expect(editor.getByRole("combobox",{name:"Unit",exact:true})).toBeVisible();
     await editor.getByLabel("Unit",{exact:true}).fill("pcs");
     await editor.getByLabel("Context note").fill("x");
+    await expect(editor.getByRole("combobox",{name:"Section",exact:true})).toBeVisible();
     await editor.getByLabel("Section",{exact:true}).fill("PLC and I/O");
     await editor.getByLabel("Buying price",{exact:true}).fill("100");
     await editor.locator("select").selectOption("PHP");
