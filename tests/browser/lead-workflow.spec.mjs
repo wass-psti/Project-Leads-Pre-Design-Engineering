@@ -272,7 +272,10 @@ test("client intake, lead workflow and persistence against real PostgreSQL", asy
     const reassign = page.getByLabel("Reassign open work for " + member, { exact: true });
     const deactivate = reassign.locator("..").getByRole("button", { name: "Deactivate" });
     await deactivate.click();
-    await expect(page.getByRole("alert")).toContainText("2 open lead(s) and 1 open task(s) need reassignment.");
+    const reassignmentWarning = page.getByRole("alert").filter({
+      hasText: "Reassign open leads and tasks before deactivating this team member."
+    });
+    await expect(reassignmentWarning).toContainText("2 open lead(s) and 1 open task(s) need reassignment.");
     await reassign.selectOption({ label: replacement });
     await deactivate.click();
     const memberCard = page.locator("div.font-semibold.text-ink").filter({ hasText: member }).locator("../..");
