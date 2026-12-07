@@ -75,6 +75,9 @@ describe.skipIf(!enabled)("CP-PL-PDE-01E catalog and supplier foundation",()=>{
    expect(audit).toHaveLength(2);
    const ordinary=await send("/suppliers/"+supplierId+"/products","GET",undefined,200,engineer);
    expect((ordinary as unknown as Data[])[0]).not.toHaveProperty("lastPrice");
+   const history=await send("/suppliers/"+supplierId+"/products/"+productId+"/history");
+   expect((history as unknown as Data[]).map(row=>row.lastPrice)).toEqual(["90","95"]);
+   await send("/suppliers/"+supplierId+"/products/"+productId+"/history","GET",undefined,403,engineer);
  });
  it("FR-K2 catalog-to-BOQ uses certified transaction and FR-L2 archive preserves references",async()=>{
    const endpoint="/leads/"+leadId+"/boq";
@@ -93,5 +96,24 @@ describe.skipIf(!enabled)("CP-PL-PDE-01E catalog and supplier foundation",()=>{
    await send("/suppliers/"+supplierId+"/archive","POST",{version:supplier.version},201);
    expect((await db.prisma.product.findUniqueOrThrow({where:{id:productId}})).defaultSupplierId).toBe(supplierId);
    expect((await db.prisma.boqLine.findUniqueOrThrow({where:{id:persisted.id}})).supplierId).toBe(supplierId);
+ });
+ it("manages category and supplier lifecycle and reassigns only selected product defaults",async()=>{
+   const a=await send("/suppliers","POST",{name:"Reassignment origin",brands:[],status:"inactive"},201);
+   const b=await send("/suppliers","POST",{name:"Reassignment destination",brands:[]},201);
+   const category=await send("/products/categories","POST",{key:"category-lifecycle",label:"Original label"},201);
+   const product=await send("/products","POST",{partNo:"REASSIGN-01",description:"Reassignment product",unit:"pc",categoryId:category.id,defaultSupplierId:b.id},201);
+   const active=await send("/suppliers/"+a.id,"PATCH",{name:"Reassignment origin",brands:[],status:"active",version:a.version});
+   const linked=await send("/products/"+product.id,"PATCH",{partNo:"REASSIGN-01",description:"Reassignment product",unit:"pc",categoryId:category.id,defaultSupplierId:active.id,version:product.version});
+   const result=await send("/suppliers/"+active.id+"/reassign-products","POST",{version:active.version,targetSupplierId:b.id,targetVersion:b.version,productIds:[linked.id]},201);
+   expect(result.updated).toBe(1);
+   const persisted=await db.prisma.product.findUniqueOrThrow({where:{id:String(product.id)}});
+   expect(persisted.defaultSupplierId).toBe(b.id);
+   expect(persisted.version).toBe(Number(linked.version)+1);
+   await send("/suppliers/"+active.id+"/reassign-products","POST",{version:active.version,targetSupplierId:b.id,targetVersion:b.version,productIds:[linked.id]},409);
+   const renamed=await send("/products/categories/"+category.id,"PATCH",{version:category.version,label:"Renamed category"});
+   await send("/products/categories/"+category.id+"/archive","POST",{version:renamed.version},201);
+   const catalog=await send("/products");const saved=(catalog.products as Data[]).find(row=>row.id===product.id);
+   expect(saved?.category).toMatchObject({label:"Renamed category"});
+   expect((catalog.categories as Data[]).some(row=>row.id===category.id)).toBe(false);
  });
 });

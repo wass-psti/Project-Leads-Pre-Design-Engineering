@@ -32,4 +32,11 @@ test("CP-PL-PDE-01E RFQ lifecycle and application",async({page,request})=>{
    const registry=await(await request.get(api+"/rfqs",{headers})).json();expect(registry.rfqs.find(row=>row.id===rfqId).status).toBe("APPLIED");
    await page.goto(web+"/leads/"+lead.id);await page.getByRole("tab",{name:"BOQ",exact:true}).click();await expect(page.getByRole("row").filter({hasText:"RFQ Browser module"})).toContainText("PHP 135.00");
  });
+
+ await test.step("Hide RFQ navigation and data when selecting an ordinary synthetic role",async()=>{
+   const response=await request.post(api+"/users",{data:{name:"RFQ Browser Engineer",email:"rfq-browser-engineer@example.test",roleKey:"engineer"}});expect(response.status()).toBe(201);const engineer=await response.json();
+   await page.goto(web+"/rfqs");await expect(findRow()).toContainText("APPLIED");await page.getByLabel("Current operator for audit attribution").selectOption(engineer.id);
+   await expect(page.getByText("RFQ data is unavailable outside the synthetic commercial context.",{exact:true})).toBeVisible();await expect(page.getByRole("link",{name:"Supplier RFQs",exact:true})).toHaveCount(0);
+   const denied=await request.get(api+"/rfqs",{headers:{"x-actor-id":engineer.id}});expect(denied.status()).toBe(403);
+ });
 });

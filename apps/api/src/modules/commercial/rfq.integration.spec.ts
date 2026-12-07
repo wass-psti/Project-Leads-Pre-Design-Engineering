@@ -79,7 +79,8 @@ describe.skipIf(!enabled)("CP-PL-PDE-01E RFQ and datasheet acceptance",()=>{
    await send("/rfqs/"+rfqA.id+"/reply/import","POST",{...data,text:data.text+"\n"+other.id+"\t11\tPHP\t9\tDuplicate"},400);
    expect((await getRfq(rfqA.id)).version).toBe(rfqA.version);
    rfqA=await send("/rfqs/"+rfqA.id+"/reply/import","POST",data,201);
-   const bLines=rows(rfqB.lines).map(row=>({id:row.id,version:row.version,quotedPrice:row.boqLineId===firstLine?"80":"2",quotedCurrencyCode:row.boqLineId===firstLine?"PHP":"SAR",quotedLeadTimeDays:7}));
+   await send(boqEndpoint+"/fx","POST",{fromCurrencyCode:"SGD",toCurrencyCode:"PHP",rate:"40",effectiveDate:"2026-11-03",source:"RFQ synthetic FX"},201);
+   const bLines=rows(rfqB.lines).map(row=>({id:row.id,version:row.version,quotedPrice:"2",quotedCurrencyCode:row.boqLineId===firstLine?"SGD":"SAR",quotedLeadTimeDays:7}));
    rfqB=await send("/rfqs/"+rfqB.id+"/reply","PATCH",{version:rfqB.version,lines:bLines});
    rfqA=await send("/rfqs/"+rfqA.id+"/finalize","POST",{version:rfqA.version},201);rfqB=await send("/rfqs/"+rfqB.id+"/finalize","POST",{version:rfqB.version},201);
    expect(rfqA.status).toBe("REPLIED");
@@ -88,7 +89,7 @@ describe.skipIf(!enabled)("CP-PL-PDE-01E RFQ and datasheet acceptance",()=>{
  it("FR-M4 and FR-L3 compare original currencies, missing FX, lowest offers and scorecards",async()=>{
    const comparison=await send("/rfqs/compare/"+leadId);expect(comparison.currencyCode).toBe("PHP");
    const offers=rows(comparison.offers);
-   expect(offers.find(row=>row.rfqId===rfqB.id&&row.boqLineId===firstLine)).toMatchObject({lowest:true,convertedPrice:"80.00",quotedCurrencyCode:"PHP"});
+   expect(offers.find(row=>row.rfqId===rfqB.id&&row.boqLineId===firstLine)).toMatchObject({lowest:true,convertedPrice:"80.00",quotedCurrencyCode:"SGD",quotedPrice:"2"});
    expect(offers.find(row=>row.rfqId===rfqB.id&&row.boqLineId===secondLine)).toMatchObject({lowest:false,convertedPrice:null,quotedCurrencyCode:"SAR"});
    const scores=await send("/rfqs/scorecards");const a=(scores as unknown as Data[]).find(row=>row.supplierId===supplierA);
    expect(a).toMatchObject({sent:1,replied:1,replyRate:100,comparableOffers:2,lowestOffers:1,competitiveness:50});
@@ -98,10 +99,10 @@ describe.skipIf(!enabled)("CP-PL-PDE-01E RFQ and datasheet acceptance",()=>{
    const result=await send("/rfqs/"+rfqB.id+"/apply","POST",{version:rfqB.version,leadVersion:boq.version,lineIds:[choice.id],syncCatalog:true},201);
    expect(result.updated).toBe(1);expect(rows(result.skipped)).toHaveLength(1);
    const workspace=record(result.workspace);const saved=rows(workspace.lines).find(row=>row.id===firstLine);
-   expect(saved).toMatchObject({buyingPrice:"80",buyingCurrencyCode:"PHP",sellingTotal:"108.00",stalePrice:false});
+   expect(saved).toMatchObject({buyingPrice:"2",buyingCurrencyCode:"SGD",sellingTotal:"108.00",stalePrice:false});
    expect(rows(workspace.lines).find(row=>row.id===secondLine)?.buyingPrice).toBeNull();
    const mapping=await db.prisma.supplierProduct.findUniqueOrThrow({where:{supplierId_productId:{supplierId:supplierB,productId}}});
-   expect(mapping.lastPrice?.toString()).toBe("80");expect(mapping.priceDate).toBeTruthy();
+   expect(mapping.lastPrice?.toString()).toBe("2");expect(mapping.currencyCode).toBe("SGD");expect(mapping.priceDate).toBeTruthy();
    expect(await db.prisma.auditLog.count({where:{entityType:"boq_revision",entityId:leadId}})).toBe(4);
    expect((await getRfq(rfqB.id)).status).toBe("APPLIED");
    await send("/rfqs/"+rfqA.id+"/apply","POST",{version:rfqA.version,leadVersion:workspace.version,lineIds:[rows(rfqA.lines).find(row=>row.boqLineId===firstLine)?.id],syncCatalog:false},409);

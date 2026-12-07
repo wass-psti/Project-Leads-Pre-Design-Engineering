@@ -4,7 +4,7 @@ import { DatabaseService } from "../../database/database.module.js";
 import { writeAudit } from "../lead-management/shared.js";
 import { BoqService } from "./boq.service.js";
 import { decimalText, parseClipboard } from "./boq-helpers.js";
-import type { CatalogImportDto, SupplierProductDto, CategoryDto, ProductDto, RecordVersionDto, SupplierDto, SupplierContactDto, UpdateProductDto, UpdateSupplierContactDto, UpdateSupplierDto } from "./catalog.dto.js";
+import type { CatalogImportDto, SupplierProductDto, UpdateCategoryDto, ReassignSupplierDto, CategoryDto, ProductDto, RecordVersionDto, SupplierDto, SupplierContactDto, UpdateProductDto, UpdateSupplierContactDto, UpdateSupplierDto } from "./catalog.dto.js";
 
 function required(value: string, field: string) {
   const clean = value.trim();
@@ -59,8 +59,8 @@ export class CatalogService {
     const unitId = await this.boq.unit(tx, input.unit);
     const categoryId = input.categoryId ?? null;
     const defaultSupplierId = input.defaultSupplierId ?? null;
-    if (categoryId && !await tx.productCategory.findFirst({ where: { id: categoryId, isActive: true, archivedAt: null } })) throw new BadRequestException("Category is unavailable.");
-    if (defaultSupplierId && !await tx.supplier.findFirst({ where: { id: defaultSupplierId, status: "active", archivedAt: null } })) throw new BadRequestException("Supplier is unavailable.");
+    if (categoryId && categoryId!==before?.categoryId && !await tx.productCategory.findFirst({ where: { id: categoryId, isActive: true, archivedAt: null } })) throw new BadRequestException("Category is unavailable.");
+    if (defaultSupplierId && defaultSupplierId!==before?.defaultSupplierId && !await tx.supplier.findFirst({ where: { id: defaultSupplierId, status: "active", archivedAt: null } })) throw new BadRequestException("Supplier is unavailable.");
     if (!commercial && (input.listBuyingPrice !== undefined || input.currencyCode !== undefined)) throw new ForbiddenException("Price changes require the commercial costing context.");
     let listBuyingPrice = before?.listBuyingPrice?.toString() ?? null;
     let currencyCode = before?.currencyCode ?? null;
@@ -132,7 +132,7 @@ export class CatalogService {
 
   private supplierData(input: SupplierDto) {
     const name = required(input.name, "Supplier name");
-    return { name, normalizedName: name.toLowerCase().replace(/\s+/g, " "), brands: [...new Set(input.brands.map((brand) => brand.trim()).filter(Boolean))], paymentTerms: input.paymentTerms ?? null, leadTimeDays: input.leadTimeDays ?? null, notes: input.notes ?? null };
+    return { name, ...(input.status?{status:input.status}:{}), normalizedName: name.toLowerCase().replace(/\s+/g, " "), brands: [...new Set(input.brands.map((brand) => brand.trim()).filter(Boolean))], paymentTerms: input.paymentTerms ?? null, leadTimeDays: input.leadTimeDays ?? null, notes: input.notes ?? null };
   }
 
   async createSupplier(input: SupplierDto, actorId?: string) {
@@ -262,6 +262,55 @@ export class CatalogService {
       const row=await tx.supplierProduct.upsert({where:{supplierId_productId:key},create:{...key,...data,createdById:access.actor},update:{...data,version:{increment:1}}});
       await writeAudit(tx,{actorId:access.actor,action:"supplier.product.saved",entityType:"supplier_product",entityId:row.id,diff:json({before,after:row})});
       return {id:row.id,productId:row.productId,version:row.version};
+    });
+  }
+
+  async updateCategory(id:string,input:UpdateCategoryDto,actorId?:string){
+    return this.database.prisma.$transaction(async tx=>{
+      const access=await this.boq.access(tx,actorId);
+      const result=await tx.productCategory.updateMany({where:{id,version:input.version,archivedAt:null},data:{label:required(input.label,"Category name"),version:{increment:1},updatedById:access.actor}});
+      if(!result.count)throw new ConflictException("Category missing or changed.");
+      const row=await tx.productCategory.findUniqueOrThrow({where:{id}});
+      await writeAudit(tx,{actorId:access.actor,action:"catalog.category.updated",entityType:"product_category",entityId:id,diff:json(row)});
+      return row;
+    });
+  }
+  async archiveCategory(id:string,input:RecordVersionDto,actorId?:string){
+    return this.database.prisma.$transaction(async tx=>{
+      const access=await this.boq.access(tx,actorId);
+      const result=await tx.productCategory.updateMany({where:{id,version:input.version,archivedAt:null},data:{archivedAt:new Date(),isActive:false,version:{increment:1},updatedById:access.actor}});
+      if(!result.count)throw new ConflictException("Category missing or changed.");
+      await writeAudit(tx,{actorId:access.actor,action:"catalog.category.archived",entityType:"product_category",entityId:id,diff:{archived:true}});
+      return {archived:true};
+    });
+  }
+  async reassignProducts(id:string,input:ReassignSupplierDto,actorId?:string){
+    if(id===input.targetSupplierId||!input.productIds.length||new Set(input.productIds).size!==input.productIds.length)throw new BadRequestException("Choose a different supplier and distinct catalog products.");
+    return this.database.prisma.$transaction(async tx=>{
+      const access=await this.boq.access(tx,actorId);
+      // Consistent lock order; no reassignment of historical RFQs or BOQ records.
+      const locks=[{id,version:input.version},{id:input.targetSupplierId,version:input.targetVersion}].sort((a,b)=>a.id.localeCompare(b.id));
+      for(const supplier of locks)await this.claimSupplier(tx,supplier.id,supplier.version,access.actor);
+      if(!await tx.supplier.findFirst({where:{id:input.targetSupplierId,archivedAt:null,status:"active"}}))throw new BadRequestException("Target supplier must be active.");
+      const products=await tx.product.findMany({where:{id:{in:input.productIds},defaultSupplierId:id,archivedAt:null,isActive:true}});
+      if(products.length!==input.productIds.length)throw new ConflictException("A selected product no longer belongs to this supplier.");
+      for(const product of products){
+        const result=await tx.product.updateMany({where:{id:product.id,version:product.version,defaultSupplierId:id,archivedAt:null},data:{defaultSupplierId:input.targetSupplierId,version:{increment:1},updatedById:access.actor}});
+        if(!result.count)throw new ConflictException("Product changed during reassignment.");
+        await writeAudit(tx,{actorId:access.actor,action:"catalog.product.supplier.reassigned",entityType:"product",entityId:product.id,diff:{beforeSupplierId:id,afterSupplierId:input.targetSupplierId}});
+      }
+      return {updated:products.length};
+    });
+  }
+  async priceHistory(id:string,productId:string,actorId?:string){
+    const tx=this.database.prisma,access=await this.boq.access(tx,actorId);
+    if(!access.commercial)throw new ForbiddenException("Supplier price history requires the commercial costing context.");
+    const mapping=await tx.supplierProduct.findUnique({where:{supplierId_productId:{supplierId:id,productId}}});
+    if(!mapping)throw new NotFoundException("Supplier product not found.");
+    const logs=await tx.auditLog.findMany({where:{entityType:"supplier_product",entityId:mapping.id,action:{in:["supplier.product.saved","supplier.product.rfq.applied"]},archivedAt:null},orderBy:[{createdAt:"desc"},{id:"desc"}],select:{id:true,createdAt:true,action:true,diff:true}});
+    return logs.map(log=>{
+      const diff=log.diff as {after?:{lastPrice?:string|null;currencyCode?:string|null;priceDate?:string|null}}|null;
+      return {id:log.id,createdAt:log.createdAt,action:log.action,lastPrice:diff?.after?.lastPrice??null,currencyCode:diff?.after?.currencyCode??null,priceDate:diff?.after?.priceDate??null};
     });
   }
 }

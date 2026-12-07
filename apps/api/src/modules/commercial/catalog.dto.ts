@@ -1,4 +1,4 @@
-import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsInt, IsOptional, IsObject, IsString, IsUUID, Max, MaxLength, Min } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsInt, IsIn, IsOptional, IsObject, IsString, IsUUID, Max, MaxLength, Min } from "class-validator";
 
 export class RecordVersionDto {
   @IsInt() @Min(1) version!: number;
@@ -25,6 +25,7 @@ export class UpdateProductDto extends ProductDto {
 }
 
 export class SupplierDto {
+  @IsOptional() @IsIn(["active","inactive"]) status?: "active" | "inactive";
   @IsString() @MaxLength(200) name!: string;
   @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) @MaxLength(120, { each: true }) brands!: string[];
   @IsOptional() @IsString() @MaxLength(2000) paymentTerms?: string | null;
@@ -67,4 +68,13 @@ export class SupplierProductDto {
   @IsOptional() @IsString() @MaxLength(40) lastPrice?: string | null;
   @IsOptional() @IsString() @MaxLength(3) currencyCode?: string | null;
   @IsInt() @Min(1) version!: number;
+}
+
+export class UpdateCategoryDto extends RecordVersionDto {
+  @IsString() @MaxLength(120) label!: string;
+}
+export class ReassignSupplierDto extends RecordVersionDto {
+  @IsUUID() targetSupplierId!: string;
+  @IsInt() @Min(1) targetVersion!: number;
+  @IsArray() @ArrayMaxSize(200) @IsUUID(undefined,{each:true}) productIds!: string[];
 }

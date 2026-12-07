@@ -1992,6 +1992,102 @@
         ]
       }
     },
+    "/api/v1/products/categories/{id}": {
+      "patch": {
+        "operationId": "CatalogController_updateCategory",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Catalog and suppliers"
+        ]
+      }
+    },
+    "/api/v1/products/categories/{id}/archive": {
+      "post": {
+        "operationId": "CatalogController_archiveCategory",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Catalog and suppliers"
+        ]
+      }
+    },
+    "/api/v1/suppliers/{id}/reassign-products": {
+      "post": {
+        "operationId": "CatalogController_reassignProducts",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Catalog and suppliers"
+        ]
+      }
+    },
+    "/api/v1/suppliers/{id}/products/{productId}/history": {
+      "get": {
+        "operationId": "CatalogController_priceHistory",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Catalog and suppliers"
+        ]
+      }
+    },
     "/api/v1/rfqs/access": {
       "get": {
         "operationId": "RfqController_availability",
