@@ -386,6 +386,7 @@ export class LeadsService {
           updatedById: actor
         }));
       if (tasks.length) await tx.task.createMany({ data: tasks });
+      await notify(tx,input.assignees.map(row=>row.userId),"assignment","lead",lead.id,{leadId:lead.id,title:lead.name},actor);
 
       await writeAudit(tx, {
         actorId: actor,
@@ -677,6 +678,7 @@ export class LeadsService {
       if (leadUpdate.count !== 1) {
         throw new ConflictException("Someone else changed this lead's assignments. Reload the lead before saving.");
       }
+      await notify(tx,input.assignees.filter(row=>!existingByUser.has(row.userId)||existingByUser.get(row.userId)?.archivedAt).map(row=>row.userId),"assignment","lead",id,{leadId:id,title:lead.name},actor);
       await writeAudit(tx, {
         actorId: actor,
         action: "lead.assignees.replaced",

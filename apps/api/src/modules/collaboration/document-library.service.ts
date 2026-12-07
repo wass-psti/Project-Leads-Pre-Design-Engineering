@@ -95,6 +95,8 @@ export class DocumentLibraryService{
    if(!product?.datasheetFileId)throw new BadRequestException("Product has no current datasheet.");
    const file=await tx.storedFile.findFirst({where:{id:product.datasheetFileId,status:"READY",scannedAt:{not:null},archivedAt:null}});
    if(!file)throw new NotFoundException("Scanned datasheet unavailable.");
+   const series=ownerType+":"+postId+":DATASHEET:"+file.originalName;
+   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${series})::bigint)::text AS locked`;
    const existing=await tx.attachment.findFirst({where:{ownerType,ownerId:postId,fileId:file.id,archivedAt:null},include});
    if(existing)return metadata(existing);
    const version=((await tx.attachment.aggregate({where:{ownerType,ownerId:postId,kind:"DATASHEET",file:{originalName:file.originalName}},_max:{fileVersion:true}}))._max.fileVersion??0)+1;
