@@ -396,7 +396,7 @@ export class UsersService {
           action: "lead.saved_view.created",
           entityType: "saved_view",
           entityId: view.id,
-          diff: { userId, name: view.name, configuration: input.configuration }
+          diff: { userId, name: view.name, configuration: input.configuration as Prisma.InputJsonValue }
         });
         return view;
       } catch (error) {

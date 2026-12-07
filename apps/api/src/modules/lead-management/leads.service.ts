@@ -390,7 +390,17 @@ export class LeadsService {
         action: "lead.created",
         entityType: "lead",
         entityId: lead.id,
-        diff: { leadNo, name: lead.name, clientId: client.id, typeKey: type.key, sourceKey: source.key, assignees: input.assignees }
+        diff: {
+          leadNo,
+          name: lead.name,
+          clientId: client.id,
+          typeKey: type.key,
+          sourceKey: source.key,
+          assignees: input.assignees.map((assignee) => ({
+            userId: assignee.userId,
+            roleOnLead: assignee.roleOnLead
+          }))
+        }
       });
 
       return this.getLeadWithinTransaction(tx, lead.id);
@@ -464,11 +474,11 @@ export class LeadsService {
         if (!client) throw new BadRequestException("Select an existing active client.");
       }
       if (effectiveContactId) {
-        const contact = await tx.contact.findFirst({ where: { id: effectiveContactId, clientId, archivedAt: null } });
+        const contact = await tx.contact.findFirst({ where: { id: effectiveContactId ?? undefined, clientId, archivedAt: null } });
         if (!contact) throw new BadRequestException("Select a contact belonging to the chosen client.");
       }
       if (effectiveSiteId) {
-        const site = await tx.site.findFirst({ where: { id: effectiveSiteId, clientId, archivedAt: null } });
+        const site = await tx.site.findFirst({ where: { id: effectiveSiteId ?? undefined, clientId, archivedAt: null } });
         if (!site) throw new BadRequestException("Select a site belonging to the chosen client.");
       }
 
@@ -508,8 +518,8 @@ export class LeadsService {
         data: {
           ...(input.name !== undefined ? { name: input.name.trim() } : {}),
           ...(input.clientId !== undefined ? { clientId: input.clientId } : {}),
-          ...(input.typeKey !== undefined ? { typeId: type?.id } : {}),
-          ...(input.sourceKey !== undefined ? { sourceId: source?.id } : {}),
+          ...(type ? { typeId: type.id } : {}),
+          ...(source ? { sourceId: source.id } : {}),
           ...(input.contactId !== undefined || clientChanged ? { contactId: effectiveContactId } : {}),
           ...(input.siteId !== undefined || clientChanged ? { siteId: effectiveSiteId } : {}),
           ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
@@ -649,7 +659,13 @@ export class LeadsService {
         action: "lead.assignees.replaced",
         entityType: "lead",
         entityId: id,
-        diff: { assignees: input.assignees, reason: input.reason ?? null }
+        diff: {
+          assignees: input.assignees.map((assignee) => ({
+            userId: assignee.userId,
+            roleOnLead: assignee.roleOnLead
+          })),
+          reason: input.reason ?? null
+        }
       });
       return this.getLeadWithinTransaction(tx, id);
     });
@@ -746,9 +762,9 @@ export class LeadsService {
         data: {
           stageId: target.id,
           ...(target.key === "stuck"
-            ? { stuckReason: input.stuckReason?.trim(), stuckOwnerId: input.stuckOwnerId }
+            ? { stuckReason: input.stuckReason!.trim(), stuckOwnerId: input.stuckOwnerId! }
             : {}),
-          ...(target.key === "lost" ? { lostReasonId: input.lostReasonId } : {}),
+          ...(target.key === "lost" ? { lostReasonId: input.lostReasonId! } : {}),
           updatedById: actor,
           version: { increment: 1 }
         }
@@ -763,7 +779,7 @@ export class LeadsService {
           toStageId: target.id,
           changedById: actor,
           createdById: actor,
-          reason: input.reason?.trim() || (target.key === "stuck" ? input.stuckReason?.trim() : null)
+          reason: input.reason?.trim() || (target.key === "stuck" ? input.stuckReason?.trim() : null) || null
         }
       });
       await writeAudit(tx, {
@@ -820,10 +836,10 @@ export class LeadsService {
         const updated = await this.changeStage(item.leadId, {
           version: item.version,
           stageKey: input.stageKey,
-          reason: input.reason,
-          stuckReason: input.stuckReason,
-          stuckOwnerId: input.stuckOwnerId,
-          lostReasonId: input.lostReasonId
+          ...(input.reason !== undefined ? { reason: input.reason } : {}),
+          ...(input.stuckReason !== undefined ? { stuckReason: input.stuckReason } : {}),
+          ...(input.stuckOwnerId !== undefined ? { stuckOwnerId: input.stuckOwnerId } : {}),
+          ...(input.lostReasonId !== undefined ? { lostReasonId: input.lostReasonId } : {})
         }, actorId);
         results.push({ leadId: item.leadId, leadNo: updated.leadNo, status: "updated" });
       } catch (error) {
