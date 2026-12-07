@@ -15,7 +15,7 @@ test("client intake, lead workflow and persistence against real PostgreSQL", asy
     await page.getByLabel("Full name *").fill(member);
     await page.getByLabel("Work email *").fill("browser-acceptance@example.test");
     await page.getByRole("button", { name: "Add team member" }).click();
-    await expect(page.getByRole("row").filter({ hasText: member })).toBeVisible();
+    await expect(page.getByText(member, { exact: true })).toBeVisible();
     await page.reload();
     await page.getByLabel("Current operator for audit attribution").selectOption({ label: member + " · Engineer" });
   });
