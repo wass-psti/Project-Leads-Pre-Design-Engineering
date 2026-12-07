@@ -2827,6 +2827,124 @@
           "Quotations"
         ]
       }
+    },
+    "/api/v1/leads/{leadId}/tenders": {
+      "get": {
+        "operationId": "TenderController_list",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Pre-bid and tenders"
+        ]
+      },
+      "post": {
+        "operationId": "TenderController_create",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Pre-bid and tenders"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/tenders/{id}": {
+      "patch": {
+        "operationId": "TenderController_update",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Pre-bid and tenders"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/tenders/{id}/documents/{version}": {
+      "post": {
+        "operationId": "TenderController_upload",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Pre-bid and tenders"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/tenders/{id}/documents/{attachmentId}/download": {
+      "get": {
+        "operationId": "TenderController_download",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Pre-bid and tenders"
+        ]
+      }
     }
   },
   "info": {

@@ -73,3 +73,5 @@ Catalog lifecycle: PATCH /products/categories/{id}, POST /products/categories/{i
 ## CP-PL-PDE-01F quotation foundation (candidate)
 
 GET/POST /leads/{leadId}/quotes; POST /preview, /{id}/revise, /tax-rules; PATCH /{id} relative to the quote workspace. Draft generation requires a fully priced BOQ and explicit effective tax rule (PHP default 12%). Quote rows store a customer-only content snapshot separately from internal FX and markup. No send endpoint yet.
+
+Quotation lifecycle: GET /leads/{leadId}/quotes/{id}/document/{format}; POST /policy, /{id}/request-approval, /{id}/approve, /{id}/return-draft, /{id}/send, /{id}/decision, /follow-ups/{id}/complete (relative to lead quotes). Issued files use signed original-object access. Scheduler enabled by QUOTE_SCHEDULER_ENABLED, production activation separate. Tender tracker: GET/POST /leads/{leadId}/tenders, PATCH /{id}, multipart POST /{id}/documents/{version} field document, GET /{id}/documents/{attachmentId}/download.
