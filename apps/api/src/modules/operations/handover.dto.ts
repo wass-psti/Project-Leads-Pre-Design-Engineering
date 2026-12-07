@@ -22,3 +22,7 @@ export class ChecklistCompletionDto extends HandoverVersionDto {
   @IsBoolean() isComplete!: boolean;
   @IsOptional() @IsString() @MaxLength(2000) notes?: string | null;
 }
+
+export class GenerateProcurementDto extends HandoverVersionDto {
+  @IsBoolean() confirmCurrentSuppliers!: boolean;
+}

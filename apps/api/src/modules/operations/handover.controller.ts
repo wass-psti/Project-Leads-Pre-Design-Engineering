@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post } from "@nestjs/common";
 import { ApiHeader, ApiTags } from "@nestjs/swagger";
-import { ChecklistCompletionDto, ProjectManagerDto, PurchaseOrderDto, UpdatePurchaseOrderDto } from "./handover.dto.js";
+import { GenerateProcurementDto, ChecklistCompletionDto, ProjectManagerDto, PurchaseOrderDto, UpdatePurchaseOrderDto } from "./handover.dto.js";
 import { HandoverService } from "./handover.service.js";
 
 @ApiTags("Handover")
@@ -27,5 +27,14 @@ export class HandoverController {
   @Patch("checklist/:id")
   completeItem(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("id",ParseUUIDPipe) id:string,@Body() input:ChecklistCompletionDto,@Headers("x-actor-id") actorId?:string){
     return this.handover.completeItem(leadId,id,input,actorId);
+  }
+
+  @Post("procurement")
+  generateProcurement(@Param("leadId",ParseUUIDPipe) leadId:string,@Body() input:GenerateProcurementDto,@Headers("x-actor-id") actorId?:string){
+    return this.handover.generateProcurement(leadId,input,actorId);
+  }
+  @Get("procurement/:format")
+  procurementDocument(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("format") format:string,@Headers("x-actor-id") actorId?:string){
+    return this.handover.procurementDocument(leadId,format,actorId);
   }
 }

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import type { Prisma } from "@plpde/database";
 import { convertCurrency, MissingFxRateError, priceBoqLine, quoteTotals, summarizeBoq } from "@plpde/domain";
 import { DatabaseService } from "../../database/database.module.js";
+import { invalidateProcurement } from "../operations/procurement-evidence.js";
 import { writeAudit } from "../lead-management/shared.js";
 import { BoqService } from "./boq.service.js";
 import { decimalText } from "./boq-helpers.js";
@@ -267,12 +268,13 @@ export class QuoteService {
         await this.delivery.stage(id,reference,snapshot,files);
         const documentFileId=await this.delivery.persist(tx,id,files,actor);
         const sentAt=new Date();
-        const previous=await tx.quote.findMany({where:{quoteNo:row.quoteNo,leadId,revision:{lt:row.revision},sentAt:{not:null},status:{not:"SUPERSEDED"},archivedAt:null},select:{id:true,version:true}});
+        const previous=await tx.quote.findMany({where:{quoteNo:row.quoteNo,leadId,revision:{lt:row.revision},sentAt:{not:null},status:{not:"SUPERSEDED"},archivedAt:null},select:{id:true,version:true,status:true}});
         for(const old of previous){
           await tx.quote.update({where:{id:old.id},data:{status:"SUPERSEDED",version:{increment:1},updatedById:actor}});
           await tx.quoteFollowUp.updateMany({where:{quoteId:old.id,status:"SCHEDULED"},data:{status:"CANCELLED",version:{increment:1},updatedById:actor}});
           await writeAudit(tx,{actorId:actor,action:"quote.superseded",entityType:"quote",entityId:old.id,diff:{replacementId:id}});
         }
+        if(previous.some(old=>old.status==="ACCEPTED"))await invalidateProcurement(tx,leadId,actor,"accepted quotation superseded",true);
         await tx.quote.update({where:{id},data:{...fields,status:"SENT",sentAt,sentById:actor,documentFileId}});
         if(approval.policy.followUpDays.length)await tx.quoteFollowUp.createMany({data:approval.policy.followUpDays.map(days=>({leadId,quoteId:id,assignedToId:actor,scheduledAt:new Date(sentAt.getTime()+days*86400000),createdById:actor,updatedById:actor}))});
         // External mailbox delivery is last. Production exactly-once dispatch is deliberately not certified.

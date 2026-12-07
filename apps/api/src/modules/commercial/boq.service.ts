@@ -3,6 +3,7 @@ import { priceBoqLine, summarizeBoq } from "@plpde/domain";
 import type { BoqPricingContext } from "@plpde/domain";
 import type { Prisma } from "@plpde/database";
 import { DatabaseService } from "../../database/database.module.js";
+import { invalidateProcurement } from "../operations/procurement-evidence.js";
 import { resolveActor, writeAudit } from "../lead-management/shared.js";
 import { decimalText, mapClipboard, noteFlag } from "./boq-helpers.js";
 import type { CatalogToBoqDto } from "./catalog.dto.js";
@@ -147,6 +148,7 @@ export class BoqService {
       if (claimed.count !== 1) throw new ConflictException("The BOQ or lead changed. Reload before saving.");
       const dates = await this.latestDates(tx, id);
       await operation(tx, access, dates);
+      await invalidateProcurement(tx,id,access.actor,"BOQ changed",true);
       const result = await this.workspace(tx, id, access, dates);
       await writeAudit(tx, { actorId: access.actor, entityType: "boq_revision", entityId: id, action: "boq.revision", diff: asJson({ ...result.snapshot, operation: action }) });
       return result.response;

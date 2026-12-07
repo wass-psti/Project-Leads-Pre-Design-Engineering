@@ -98,4 +98,31 @@ test("CP-PL-PDE-01F quotation draft workspace",async({page,request})=>{
     await page.reload();await page.getByRole("tab",{name:"Handover",exact:true}).click();
     await expect(review).toBeChecked();
   });
+  await test.step("Generate scanned procurement PDF and XLSX with financial projection",async()=>{
+    await page.getByRole("checkbox",{name:"Scope and BOQ approved (required)"}).check();
+    await expect(page.getByText("Checklist updated.")).toBeVisible();
+    await page.getByRole("checkbox",{name:"Confirm current supplier assignments"}).check();
+    await page.getByRole("button",{name:"Generate procurement documents"}).click();
+    await expect(page.getByText("Procurement documents generated.")).toBeVisible({timeout:45000});
+    await expect(page.getByRole("checkbox",{name:"Procurement list issued (required)"})).toBeChecked();
+    const table=page.getByRole("table",{name:"Procurement list"});
+    await expect(table).toContainText("QB-001");await expect(table).toContainText("Panel context");
+    await expect(table).toContainText("200.00");
+    for(const format of ["PDF","XLSX"]){
+      const pending=page.waitForEvent("download");
+      await page.getByRole("button",{name:"Download procurement "+format}).click();
+      const downloaded=await pending;const bytes=await readFile(await downloaded.path());
+      expect(bytes.subarray(0,format==="PDF"?5:2).toString()).toBe(format==="PDF"?"%PDF-":"PK");
+    }
+    await page.reload();await page.getByRole("tab",{name:"Handover",exact:true}).click();
+    await expect(page.getByRole("checkbox",{name:"Procurement list issued (required)"})).toBeChecked();
+    const engineerResponse=await request.post(api+"/users",{data:{name:"Procurement Browser Engineer",email:"procurement-browser-engineer@example.test",roleKey:"engineer"}});
+    expect(engineerResponse.status()).toBe(201);const engineer=await engineerResponse.json();
+    await page.getByLabel("Current operator for audit attribution").selectOption(engineer.id);
+    await expect(table.getByRole("columnheader",{name:/Budget cost/})).toHaveCount(0);
+    await expect(table).toContainText("QB-001");
+    const pending=page.waitForEvent("download");await page.getByRole("button",{name:"Download procurement XLSX"}).click();
+    const ordinary=await pending;expect(ordinary.suggestedFilename()).not.toContain("-budget");
+    expect((await readFile(await ordinary.path())).subarray(0,2).toString()).toBe("PK");
+  });
 });

@@ -4,7 +4,10 @@ import { purchaseOrderVariance } from "@plpde/domain";
 import { DatabaseService } from "../../database/database.module.js";
 import { BoqService } from "../commercial/boq.service.js";
 import { writeAudit } from "../lead-management/shared.js";
-import type { ChecklistCompletionDto, ProjectManagerDto, PurchaseOrderDto, UpdatePurchaseOrderDto } from "./handover.dto.js";
+import { ProcurementService } from "./procurement.service.js";
+import type { StagedProcurementFiles } from "./procurement.service.js";
+import { invalidateProcurement } from "./procurement-evidence.js";
+import type { GenerateProcurementDto, ChecklistCompletionDto, ProjectManagerDto, PurchaseOrderDto, UpdatePurchaseOrderDto } from "./handover.dto.js";
 
 const documentWhere = (leadId: string) => ({
   ownerType: "library_lead", ownerId: leadId, archivedAt: null,
@@ -15,7 +18,7 @@ const activeDefinitions = { isActive: true, archivedAt: null };
 
 @Injectable()
 export class HandoverService {
-  constructor(private readonly database: DatabaseService, private readonly boq: BoqService) {}
+  constructor(private readonly database: DatabaseService, private readonly boq: BoqService,private readonly procurement:ProcurementService) {}
 
   private async lead(tx: Prisma.TransactionClient, id: string) {
     const lead = await tx.lead.findFirst({where:{id,archivedAt:null},select:{id:true,version:true,stageId:true,stage:{select:{key:true}}}});
@@ -55,9 +58,11 @@ export class HandoverService {
       tx.currency.findMany({where:{isActive:true,archivedAt:null},select:{code:true,name:true},orderBy:{code:"asc"}}),
       tx.attachment.findMany({where:documentWhere(leadId),select:{id:true,fileId:true,fileVersion:true,file:{select:{originalName:true,checksum:true,scannedAt:true}}},orderBy:{createdAt:"desc"}})
     ]);
+    const procurement=await this.procurement.status(tx,leadId,access.commercial);
     const checklist = definitions.map(definition=>{
       const item = handover?.checklistItems.find(row=>row.definitionId===definition.id);
-      return {...definition,isComplete:!!item?.isComplete,completedAt:item?.completedAt??null,completedBy:item?.completedBy??null,notes:item?.notes??null};
+      const complete=!!item?.isComplete&&(definition.autoCheckRule!=="procurement_list_generated"||!!procurement.generation);
+      return {...definition,isComplete:complete,completedAt:complete?item?.completedAt??null:null,completedBy:complete?item?.completedBy??null:null,notes:item?.notes??null};
     });
     const blockers: string[] = [];
     if (lead.stage.key!=="po_received") blockers.push("Lead must be at PO received.");
@@ -74,7 +79,7 @@ export class HandoverService {
         convertedAmount:row.varianceVsQuote===null?null:quotes.find(quote=>quote.id===row.quoteId)?.grandTotal.plus(row.varianceVsQuote).toString()??null,
         attachmentId:attachments.find(file=>file.fileId===row.receivedFileId)?.id??null})),
       handover:handover?{id:handover.id,projectManagerId:handover.projectManagerId,completedAt:handover.completedAt,projectCode:handover.projectCode}:null,
-      checklist,managers,currencies,attachments:attachments.map(row=>({id:row.id,filename:row.file.originalName,version:row.fileVersion,checksum:row.file.checksum,scannedAt:row.file.scannedAt})),blockers};
+      procurement,checklist,managers,currencies,attachments:attachments.map(row=>({id:row.id,filename:row.file.originalName,version:row.fileVersion,checksum:row.file.checksum,scannedAt:row.file.scannedAt})),blockers};
   }
 
   async get(leadId: string, actorId?: string) {
@@ -106,6 +111,8 @@ export class HandoverService {
         varianceVsQuote:variance.variance,note:variance.note,verifiedById:null,verifiedAt:null,updatedById:actor};
       let orderId: string;
       if(id){
+        const prior=await tx.purchaseOrder.findFirst({where:{id,leadId,archivedAt:null},select:{quoteId:true}});
+        if(prior&&prior.quoteId!==quote.id)await invalidateProcurement(tx,leadId,actor,"purchase order quotation changed",true);
         const changed=await tx.purchaseOrder.updateMany({where:{id,leadId,version:(input as UpdatePurchaseOrderDto).version,archivedAt:null},data:{...fields,version:{increment:1}}});
         if(!changed.count)throw new ConflictException("Purchase order changed or does not belong to this lead. Reload.");
         orderId=id;
@@ -149,8 +156,29 @@ export class HandoverService {
         await tx.purchaseOrder.update({where:{id:order.id},data:{verifiedById:input.isComplete?actor:null,verifiedAt:input.isComplete?now:null,version:{increment:1},updatedById:actor}});
       }
       await tx.handoverChecklistItem.update({where:{handoverId_definitionId:{handoverId:row.id,definitionId}},data:{isComplete:input.isComplete,completedById:input.isComplete?actor:null,completedAt:input.isComplete?now:null,notes:input.notes?.trim()||null,version:{increment:1},updatedById:actor}});
+      if(!input.isComplete&&["scope_boq_approved","po_checked"].includes(definition.key))await invalidateProcurement(tx,leadId,actor,"approval or review withdrawn");
       await writeAudit(tx,{actorId:actor,action:"handover.checklist.changed",entityType:"handover",entityId:row.id,diff:{definitionId,isComplete:input.isComplete,notes:input.notes??null}});
       return this.workspace(tx,leadId,actorId);
     });
+  }
+
+  async generateProcurement(leadId:string,input:GenerateProcurementDto,actorId?:string){
+    const staged:StagedProcurementFiles=[];
+    try{
+      return await this.database.prisma.$transaction(async tx=>{
+        const actor=await this.claim(tx,leadId,input.leadVersion,actorId);
+        const row=await this.ensureHandover(tx,leadId,actor);
+        await this.procurement.generate(tx,leadId,row.id,actor,input.confirmCurrentSuppliers,staged);
+        return this.workspace(tx,leadId,actorId);
+      },{timeout:150000});
+    }catch(error){await this.procurement.cleanup(staged);throw error;}
+  }
+
+  async procurementDocument(leadId:string,format:string,actorId?:string){
+    return this.database.prisma.$transaction(async tx=>{
+      const access=await this.boq.access(tx,actorId);
+      await this.lead(tx,leadId);
+      return this.procurement.download(tx,leadId,access.commercial,format);
+    },{isolationLevel:"RepeatableRead"});
   }
 }
