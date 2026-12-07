@@ -105,6 +105,17 @@ describe.skipIf(!enabled)("CP-PL-PDE-01G collaboration foundation",()=>{
   const count=()=>db.prisma.notification.count({where:{userId:member,type:"due",entityType:"task",entityId:String(scheduled.id)}});
   await expect.poll(count,{timeout:8000,interval:200}).toBe(1);
   await app.get(CollaborationScheduler).runDue(new Date());await app.get(CollaborationScheduler).runDue(new Date());expect(await count()).toBe(1);
+  const pastVisit=await db.prisma.siteVisit.create({data:{leadId,scheduledAt:new Date("2020-01-02T02:00:00Z"),status:"PLANNED"}});
+  const pastTender=record(await send("/leads/"+leadId+"/tenders","POST",{status:"PREPARING",deadline:"2020-01-03T10:00:00+08:00"},201));
+  const risk=await db.prisma.engineeringRegisterItem.create({data:{leadId,kind:"RISK",title:"Due risk fixture",ownerId:member,dueDate:new Date("2020-01-04T00:00:00Z")}});
+  const operationalCount=(entityId:string,userId:string)=>db.prisma.notification.count({where:{userId,type:"due",entityId}});
+  await expect.poll(()=>operationalCount(pastVisit.id,member),{timeout:8000,interval:200}).toBe(1);
+  await app.get(CollaborationScheduler).runDue(new Date());await app.get(CollaborationScheduler).runDue(new Date());
+  expect(await operationalCount(pastVisit.id,member)).toBe(1);expect(await operationalCount(String(pastTender.id),member)).toBe(1);expect(await operationalCount(risk.id,member)).toBe(1);expect(await operationalCount(risk.id,author)).toBe(0);
+  await send("/collaboration/notifications/preferences","PATCH",{mention:false,reply:true,assignment:true,stage:true,due:false},200,member);
+  const muted=await db.prisma.siteVisit.create({data:{leadId,scheduledAt:new Date("2020-01-05T02:00:00Z"),status:"PLANNED"}});
+  await app.get(CollaborationScheduler).runDue(new Date());expect(await operationalCount(muted.id,member)).toBe(0);expect(await operationalCount(muted.id,author)).toBe(1);
+  await send("/collaboration/notifications/preferences","PATCH",{mention:false,reply:true,assignment:true,stage:true,due:true},200,member);
   const visit=await db.prisma.siteVisit.create({data:{leadId,scheduledAt:new Date("2027-01-03T02:00:00Z"),status:"PLANNED"}});
   const tender=record(await send("/leads/"+leadId+"/tenders","POST",{status:"PREPARING",deadline:"2027-01-04T10:00:00+08:00"},201));
   const data=record(await send("/leads/"+leadId+"/timeline"));
