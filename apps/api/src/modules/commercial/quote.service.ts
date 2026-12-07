@@ -10,7 +10,11 @@ import type { QuoteDraftDto, QuoteTaxDto, QuoteUpdateDto } from "./quote.dto.js"
 const json=(value:unknown)=>JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 const include={lines:{where:{archivedAt:null},orderBy:{id:"asc" as const}}} satisfies Prisma.QuoteInclude;
 type Quote=Prisma.QuoteGetPayload<{include:typeof include}>;
-const day=(date:Date)=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
+function day(date:Date){
+  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
+  const value=(type:string)=>parts.find(part=>part.type===type)?.value;
+  return value("year")+"-"+value("month")+"-"+value("day");
+}
 const dateOnly=(text:string)=>new Date(text.slice(0,10)+"T00:00:00Z");
 
 // Never return the raw database row or its internal financial snapshots to ordinary callers.
@@ -147,10 +151,11 @@ export class QuoteService {
       return {leadVersion:result.lead.version,quote:projection(await this.get(tx,leadId,id),true)};
     },{timeout:15000});
   }
-  async configureTax(input:QuoteTaxDto,actorId?:string){
+  async configureTax(leadId:string,input:QuoteTaxDto,actorId?:string){
     return this.database.prisma.$transaction(async tx=>{
       const access=await this.access(tx,actorId);
       if(!access.admin)throw new ForbiddenException("Global tax configuration requires the existing synthetic Admin context.");
+      await this.lead(tx,leadId);
       const code=input.currencyCode.trim().toUpperCase();
       if(!await tx.currency.findFirst({where:{code,isActive:true,archivedAt:null}}))throw new BadRequestException("Unknown currency.");
       if(input.clientId&&!await tx.client.findFirst({where:{id:input.clientId,archivedAt:null}}))throw new BadRequestException("Unknown client.");

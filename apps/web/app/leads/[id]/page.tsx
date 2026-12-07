@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { EngineeringWorkspace } from "@/components/engineering-workspace";
 import { BoqWorkspace } from "@/components/boq-workspace";
+import { QuoteWorkspace } from "@/components/quote-workspace";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -344,7 +345,7 @@ export default function LeadDetailPage() {
         )}
 
         {activeTab === "quotes" && (
-          <section><h2 className="mb-3 font-heading text-lg font-semibold">Quotes and purchase orders</h2><div className="table-scroll"><table className="data-table"><thead><tr><th>Reference</th><th>Type</th><th>Status / Date</th><th>Total</th></tr></thead><tbody>{lead.quotes.map((quote) => <tr key={quote.id}><td>{quote.quoteNo} · R{quote.revision}</td><td>Quote</td><td>{quote.status}</td><td className="tabular-nums">{quote.grandTotal} {quote.currencyCode}</td></tr>)}{lead.purchaseOrders.map((po) => <tr key={po.id}><td>{po.poNo}</td><td>Purchase order</td><td>{dateLabel(po.poDate)}</td><td className="tabular-nums">{po.amount} {po.currencyCode}</td></tr>)}</tbody></table></div>{!lead.quotes.length && !lead.purchaseOrders.length && <p className="py-6 text-center text-sm text-muted">No quotations or purchase orders have been recorded yet.</p>}</section>
+          <div className="space-y-6"><QuoteWorkspace leadId={leadId} onChanged={load}/><section><h2 className="mb-3 font-heading text-lg font-semibold">Quotes and purchase orders</h2><div className="table-scroll"><table className="data-table"><thead><tr><th>Reference</th><th>Type</th><th>Status / Date</th><th>Total</th></tr></thead><tbody>{lead.quotes.map((quote) => <tr key={quote.id}><td>{quote.quoteNo} · R{quote.revision}</td><td>Quote</td><td>{quote.status}</td><td className="tabular-nums">{quote.grandTotal} {quote.currencyCode}</td></tr>)}{lead.purchaseOrders.map((po) => <tr key={po.id}><td>{po.poNo}</td><td>Purchase order</td><td>{dateLabel(po.poDate)}</td><td className="tabular-nums">{po.amount} {po.currencyCode}</td></tr>)}</tbody></table></div>{!lead.quotes.length && !lead.purchaseOrders.length && <p className="py-6 text-center text-sm text-muted">No quotations or purchase orders have been recorded yet.</p>}</section></div>
         )}
       </Card>
     </AppShell>

@@ -34,7 +34,6 @@ export class QuoteController {
  }
  @Post("tax-rules")
  configureTax(@Param("leadId",ParseUUIDPipe) leadId:string,@Body() input:QuoteTaxDto,@Headers("x-actor-id") actorId?:string){
-  void leadId;
-  return this.quotes.configureTax(input,actorId);
+  return this.quotes.configureTax(leadId,input,actorId);
  }
 }
