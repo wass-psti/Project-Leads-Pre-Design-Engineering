@@ -16,7 +16,7 @@ export function validatePhoto(file?: PhotoUpload) {
   const webp = bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
   const mimeType = png ? "image/png" : jpeg ? "image/jpeg" : webp ? "image/webp" : null;
   if (!mimeType || mimeType !== file.mimetype) throw new BadRequestException("Choose a JPEG, PNG or WebP photo with a matching file type.");
-  const originalName = file.originalname.replace(/[\\/]/g, "_").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 255);
+  const originalName = [...file.originalname.replace(/[\\/]/g, "_")].filter((character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127).join("").trim().slice(0, 255);
   if (!originalName) throw new BadRequestException("Photo filename is required.");
   return { bytes, mimeType, originalName, checksum: createHash("sha256").update(bytes).digest("hex") };
 }
