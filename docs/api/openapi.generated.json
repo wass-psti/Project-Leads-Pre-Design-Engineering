@@ -1350,6 +1350,30 @@
         ]
       }
     },
+    "/api/v1/leads/{leadId}/boq/catalog": {
+      "post": {
+        "operationId": "BoqController_addCatalogProduct",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BOQ and costing"
+        ]
+      }
+    },
     "/api/v1/leads/{leadId}/boq/lines": {
       "post": {
         "operationId": "BoqController_create",
@@ -1874,9 +1898,9 @@
         ]
       }
     },
-    "/api/v1/leads/{leadId}/boq/catalog": {
+    "/api/v1/products/import/preview": {
       "post": {
-        "operationId": "BoqController_addCatalogProduct",
+        "operationId": "CatalogController_previewImport",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -1894,7 +1918,77 @@
           }
         },
         "tags": [
-          "BOQ and costing"
+          "Catalog and suppliers"
+        ]
+      }
+    },
+    "/api/v1/products/import": {
+      "post": {
+        "operationId": "CatalogController_importProducts",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Catalog and suppliers"
+        ]
+      }
+    },
+    "/api/v1/suppliers/{id}/products": {
+      "get": {
+        "operationId": "CatalogController_supplierProducts",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Catalog and suppliers"
+        ]
+      },
+      "post": {
+        "operationId": "CatalogController_saveSupplierProduct",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Catalog and suppliers"
         ]
       }
     }

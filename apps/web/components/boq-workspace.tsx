@@ -29,6 +29,8 @@ export function BoqWorkspace({ leadId, onLeadChanged }: { leadId: string; onLead
   const [header, setHeader] = useState(true);
   const [preview, setPreview] = useState<{ count: number; rows: { description: string; quantity: string; unit: string; note: string | null; noteFlag: string; section: string | null; modelPartNo: string | null; buyingPrice?: string | null; buyingCurrencyCode?: string | null }[] } | null>(null);
   const [source, setSource] = useState("");
+  const [catalog, setCatalog] = useState<{ id:string; partNo:string; description:string; brand:string|null }[]>([]);
+  const [catalogId,setCatalogId]=useState("");
   const [includePrices, setIncludePrices] = useState(false);
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [left, setLeft] = useState("");
@@ -64,6 +66,12 @@ export function BoqWorkspace({ leadId, onLeadChanged }: { leadId: string; onLead
       setPreview(null); setRevisions([]); setLeft(""); setRight(""); reset?.(); setNotice(message);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "BOQ operation failed."); }
     finally { setBusy(false); }
+  }
+
+  async function loadCatalog() {
+    setError("");
+    try { const result=await apiFetch<{products:typeof catalog}>("/products"); setCatalog(result.products); }
+    catch(reason){setError(reason instanceof Error?reason.message:"Could not load catalog.");}
   }
 
   async function reload() {
@@ -138,6 +146,7 @@ export function BoqWorkspace({ leadId, onLeadChanged }: { leadId: string; onLead
       </form>
       <p className="mt-2 text-xs text-muted">Current BOQ values recalculate using effective dated FX rates. Issued quotations retain their snapshots.{workspace.issuedQuotes > 0 ? " Issued quotes exist for this lead." : ""}{workspace.commercial ? " Global markup: " + workspace.markupPct + "%." : ""}</p>
     </Card>
+    <Card className="p-4 space-y-2"><h3 className="font-semibold">Add catalog product</h3><Button type="button" variant="secondary" onClick={()=>void loadCatalog()}>Load product catalog</Button><form aria-label="Catalog to BOQ" className="flex flex-wrap items-end gap-2" onSubmit={(event)=>{event.preventDefault();void perform("/catalog","POST",{version:workspace.version,productId:catalogId,includePrice:workspace.commercial},"Catalog item added.",()=>setCatalogId(""));}}><label><span className="field-label">Catalog product</span><select aria-label="Catalog product" className="form-input" value={catalogId} onChange={(event)=>setCatalogId(event.target.value)} required><option value="">Select product</option>{catalog.map((product)=><option key={product.id} value={product.id}>{product.brand??""} {product.partNo} — {product.description}</option>)}</select></label><Button type="submit" disabled={busy||!catalogId}>Add catalog item</Button></form><p className="text-xs text-muted">Quantity 1, empty note. Catalog prices are copied only in the commercial test context; original price age is unknown.</p></Card>
     <Card className="p-4">
       <h3 className="mb-3 font-semibold">{editing ? "Edit BOQ item" : "Add BOQ item"}</h3>
       <form aria-label="BOQ line editor" className="grid gap-3 sm:grid-cols-2" onSubmit={saveLine}>

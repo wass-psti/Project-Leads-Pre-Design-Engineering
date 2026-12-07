@@ -3,8 +3,8 @@ import type { Prisma } from "@plpde/database";
 import { DatabaseService } from "../../database/database.module.js";
 import { writeAudit } from "../lead-management/shared.js";
 import { BoqService } from "./boq.service.js";
-import { decimalText } from "./boq-helpers.js";
-import type { CategoryDto, ProductDto, RecordVersionDto, SupplierDto, SupplierContactDto, UpdateProductDto, UpdateSupplierContactDto, UpdateSupplierDto } from "./catalog.dto.js";
+import { decimalText, parseClipboard } from "./boq-helpers.js";
+import type { CatalogImportDto, SupplierProductDto, CategoryDto, ProductDto, RecordVersionDto, SupplierDto, SupplierContactDto, UpdateProductDto, UpdateSupplierContactDto, UpdateSupplierDto } from "./catalog.dto.js";
 
 function required(value: string, field: string) {
   const clean = value.trim();
@@ -186,6 +186,82 @@ export class CatalogService {
       }
       await writeAudit(tx, { actorId: access.actor, action: "supplier.contact.saved", entityType: "supplier_contact", entityId: row.id, diff: json(row) });
       return tx.supplier.findUniqueOrThrow({ where: { id }, include: supplierInclude });
+    });
+  }
+
+  private async importData(tx: Prisma.TransactionClient, input: CatalogImportDto, commercial: boolean) {
+    const fields = ["partNo", "brand", "description", "unit", "listBuyingPrice", "currencyCode"];
+    const indexes = Object.values(input.mapping);
+    if (Object.keys(input.mapping).some((key) => !fields.includes(key)) || indexes.some((index) => !Number.isInteger(index) || index < 0 || index >= 80) || new Set(indexes).size !== indexes.length || ["partNo","description","unit"].some((key) => !Object.hasOwn(input.mapping,key))) throw new BadRequestException("Map part number, description and unit to distinct columns.");
+    const rows = parseClipboard(input.text).slice(input.hasHeader ? 1 : 0);
+    if (!rows.length || rows.length > 200) throw new BadRequestException("Paste 1 to 200 data rows.");
+    const results = [];
+    const seen = new Set<string>();
+    for (const [index,row] of rows.entries()) {
+      const values: Record<string,string> = {};
+      for (const [key,column] of Object.entries(input.mapping)) {
+        const value = row[column];
+        if (value === undefined) throw new BadRequestException("Row " + (index+1) + " is missing a mapped column.");
+        values[key] = value;
+      }
+      if ((values.partNo?.length ?? 0)>100 || (values.brand?.length ?? 0)>120 || (values.description?.length ?? 0)>10000) throw new BadRequestException("Catalog row exceeds field limits.");
+      const data = await this.productData(tx, { partNo: values.partNo ?? "", description: values.description ?? "", unit: values.unit ?? "", brand: values.brand ?? null,
+        ...(values.listBuyingPrice !== undefined ? { listBuyingPrice: values.listBuyingPrice } : {}),
+        ...(values.currencyCode !== undefined ? { currencyCode: values.currencyCode } : {}) }, commercial);
+      if (seen.has(data.identityKey) || await tx.product.findUnique({where:{identityKey:data.identityKey}})) throw new ConflictException("Duplicate catalog identity on data row " + (index+1) + ".");
+      seen.add(data.identityKey);
+      results.push(data);
+    }
+    return results;
+  }
+
+  async previewImport(input: CatalogImportDto, actorId?: string) {
+    return this.database.prisma.$transaction(async (tx) => {
+      const access = await this.boq.access(tx, actorId);
+      const rows = await this.importData(tx,input,access.commercial);
+      const units = await tx.unit.findMany({where:{id:{in:rows.map((row)=>row.unitId)}},select:{id:true,code:true}});
+      const codes = new Map(units.map((unit)=>[unit.id,unit.code]));
+      return { count: rows.length, rows: rows.map((row)=>({partNo:row.partNo,brand:row.brand,description:row.description,unit:codes.get(row.unitId),...(access.commercial?{listBuyingPrice:row.listBuyingPrice,currencyCode:row.currencyCode}:{})})) };
+    });
+  }
+
+  async importProducts(input: CatalogImportDto, actorId?: string) {
+    return this.database.prisma.$transaction(async (tx) => {
+      const access = await this.boq.access(tx, actorId);
+      const rows = await this.importData(tx,input,access.commercial);
+      const result = await tx.product.createMany({data:rows.map((row)=>({...row,createdById:access.actor,updatedById:access.actor})),skipDuplicates:true});
+      if (result.count !== rows.length) throw new ConflictException("A catalog identity changed during import; no rows were imported.");
+      const saved = await tx.product.findMany({where:{identityKey:{in:rows.map((row)=>row.identityKey)}},include:productInclude});
+      for (const row of saved) await writeAudit(tx,{actorId:access.actor,action:"catalog.product.imported",entityType:"product",entityId:row.id,diff:json(productProjection(row,true))});
+      return { count: result.count };
+    },{timeout:30000});
+  }
+
+  async supplierProducts(id: string, actorId?: string) {
+    const tx = this.database.prisma;
+    const access = await this.boq.access(tx,actorId);
+    if (!await tx.supplier.findFirst({where:{id,archivedAt:null}})) throw new NotFoundException("Supplier not found.");
+    const rows = await tx.supplierProduct.findMany({where:{supplierId:id,archivedAt:null},include:{product:{select:{id:true,partNo:true,brand:true,description:true}}}});
+    return rows.map((row)=>({id:row.id,productId:row.productId,product:row.product,supplierSku:row.supplierSku,leadTimeDays:row.leadTimeDays,version:row.version,...(access.commercial?{lastPrice:row.lastPrice?.toString()??null,currencyCode:row.currencyCode,priceDate:row.priceDate}:{})}));
+  }
+
+  async saveSupplierProduct(id: string,input:SupplierProductDto,actorId?:string) {
+    return this.database.prisma.$transaction(async(tx)=>{
+      const access=await this.boq.access(tx,actorId);
+      await this.claimSupplier(tx,id,input.version,access.actor);
+      if (!await tx.product.findFirst({where:{id:input.productId,archivedAt:null,isActive:true}})) throw new BadRequestException("Product unavailable.");
+      const key={supplierId:id,productId:input.productId};
+      const before=await tx.supplierProduct.findUnique({where:{supplierId_productId:key}});
+      if (!access.commercial && (input.lastPrice!==undefined||input.currencyCode!==undefined)) throw new ForbiddenException("Price changes require the commercial costing context.");
+      const lastPrice=input.lastPrice===undefined?before?.lastPrice?.toString()??null:input.lastPrice?.trim()?decimalText(input.lastPrice,"Supplier price",true):null;
+      const currencyCode=input.currencyCode===undefined?before?.currencyCode??null:input.currencyCode?.trim().toUpperCase()||null;
+      if (lastPrice!==null&&!currencyCode) throw new BadRequestException("Select a currency.");
+      if (currencyCode&&!await tx.currency.findFirst({where:{code:currencyCode,isActive:true,archivedAt:null}})) throw new BadRequestException("Unknown currency.");
+      const priceChanged=lastPrice!==(before?.lastPrice?.toString()??null)||currencyCode!==(before?.currencyCode??null);
+      const data={supplierSku:input.supplierSku??null,leadTimeDays:input.leadTimeDays??null,lastPrice,currencyCode,priceDate:lastPrice===null?null:priceChanged?new Date():before?.priceDate??null,archivedAt:null,updatedById:access.actor};
+      const row=await tx.supplierProduct.upsert({where:{supplierId_productId:key},create:{...key,...data,createdById:access.actor},update:{...data,version:{increment:1}}});
+      await writeAudit(tx,{actorId:access.actor,action:"supplier.product.saved",entityType:"supplier_product",entityId:row.id,diff:json({before,after:row})});
+      return {id:row.id,productId:row.productId,version:row.version};
     });
   }
 }

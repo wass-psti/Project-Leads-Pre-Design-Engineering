@@ -1,4 +1,4 @@
-import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsInt, IsOptional, IsObject, IsString, IsUUID, Max, MaxLength, Min } from "class-validator";
 
 export class RecordVersionDto {
   @IsInt() @Min(1) version!: number;
@@ -52,4 +52,19 @@ export class UpdateSupplierContactDto extends SupplierContactDto {
 export class CatalogToBoqDto extends RecordVersionDto {
   @IsUUID() productId!: string;
   @IsBoolean() includePrice!: boolean;
+}
+
+export class CatalogImportDto {
+  @IsString() @MaxLength(500000) text!: string;
+  @IsObject() mapping!: Record<string, number>;
+  @IsBoolean() hasHeader!: boolean;
+}
+
+export class SupplierProductDto {
+  @IsUUID() productId!: string;
+  @IsOptional() @IsString() @MaxLength(100) supplierSku?: string | null;
+  @IsOptional() @IsInt() @Min(0) @Max(3650) leadTimeDays?: number | null;
+  @IsOptional() @IsString() @MaxLength(40) lastPrice?: string | null;
+  @IsOptional() @IsString() @MaxLength(3) currencyCode?: string | null;
+  @IsInt() @Min(1) version!: number;
 }

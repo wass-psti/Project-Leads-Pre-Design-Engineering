@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post } from "@nestjs/common";
 import { ApiHeader, ApiTags } from "@nestjs/swagger";
-import { CategoryDto, ProductDto, RecordVersionDto, SupplierDto, SupplierContactDto, UpdateProductDto, UpdateSupplierContactDto, UpdateSupplierDto } from "./catalog.dto.js";
+import { CatalogImportDto, SupplierProductDto, CategoryDto, ProductDto, RecordVersionDto, SupplierDto, SupplierContactDto, UpdateProductDto, UpdateSupplierContactDto, UpdateSupplierDto } from "./catalog.dto.js";
 import { CatalogService } from "./catalog.service.js";
 
 @ApiTags("Catalog and suppliers")
@@ -62,5 +62,24 @@ export class CatalogController {
   @Patch("suppliers/:id/contacts/:contactId")
   updateContact(@Param("id", ParseUUIDPipe) id: string, @Param("contactId", ParseUUIDPipe) contactId: string, @Body() input: UpdateSupplierContactDto, @Headers("x-actor-id") actorId?: string) {
     return this.catalog.contact(id, input, actorId, contactId);
+  }
+  @Post("products/import/preview")
+  previewImport(@Body() input: CatalogImportDto, @Headers("x-actor-id") actorId?: string) {
+    return this.catalog.previewImport(input, actorId);
+  }
+
+  @Post("products/import")
+  importProducts(@Body() input: CatalogImportDto, @Headers("x-actor-id") actorId?: string) {
+    return this.catalog.importProducts(input, actorId);
+  }
+
+  @Get("suppliers/:id/products")
+  supplierProducts(@Param("id", ParseUUIDPipe) id: string, @Headers("x-actor-id") actorId?: string) {
+    return this.catalog.supplierProducts(id, actorId);
+  }
+
+  @Post("suppliers/:id/products")
+  saveSupplierProduct(@Param("id", ParseUUIDPipe) id: string, @Body() input: SupplierProductDto, @Headers("x-actor-id") actorId?: string) {
+    return this.catalog.saveSupplierProduct(id, input, actorId);
   }
 }

@@ -48,8 +48,8 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
   {
     label: "Commercial",
     items: [
-      { label: "Product catalog", href: "/catalog", icon: Package, disabled: true },
-      { label: "Suppliers", href: "/suppliers", icon: Truck, disabled: true },
+      { label: "Product catalog", href: "/catalog", icon: Package },
+      { label: "Suppliers", href: "/suppliers", icon: Truck },
       { label: "Supplier RFQs", href: "/rfqs", icon: ClipboardCheck, disabled: true },
       { label: "Quotes", href: "/quotes", icon: FileText, disabled: true }
     ]
