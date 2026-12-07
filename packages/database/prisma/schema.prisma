@@ -1,0 +1,1314 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus { ACTIVE DEACTIVATED @@map("user_status") }
+enum QuoteStatus { DRAFT PENDING_APPROVAL SENT ACCEPTED REJECTED EXPIRED SUPERSEDED @@map("quote_status") }
+enum BoqNoteFlag { NORMAL LOW_INFORMATION @@map("boq_note_flag") }
+enum BoqPriceStatus { PENDING RFQ_SENT PRICED @@map("boq_price_status") }
+enum RfqStatus { DRAFT SENT REPLIED APPLIED CANCELLED @@map("rfq_status") }
+enum PostKind { UPDATE REPLY SYSTEM @@map("post_kind") }
+enum TaskStatus { OPEN IN_PROGRESS BLOCKED DONE CANCELLED @@map("task_status") }
+enum ProjectStatus { HANDED_OVER IN_EXECUTION CLOSED @@map("project_status") }
+enum AttachmentKind { DATASHEET DRAWING QUOTATION PHOTO CORRESPONDENCE OTHER @@map("attachment_kind") }
+enum FileStatus { UPLOADED READY FAILED @@map("file_status") }
+enum ImportRunStatus { DRY_RUN REVIEW RUNNING COMPLETED FAILED ROLLED_BACK @@map("import_run_status") }
+enum ImportIssueSeverity { INFO WARNING ERROR @@map("import_issue_severity") }
+enum EngineeringItemKind { ASSUMPTION RISK OPEN_QUESTION @@map("engineering_item_kind") }
+enum EngineeringItemStatus { OPEN MONITORING RESOLVED CLOSED @@map("engineering_item_status") }
+enum SiteVisitStatus { PLANNED COMPLETED CANCELLED @@map("site_visit_status") }
+enum DeliverableStatus { DRAFT IN_REVIEW APPROVED REJECTED @@map("deliverable_status") }
+enum CalendarEventType { SITE_VISIT PRE_BID KICKOFF QUOTE_FOLLOW_UP OTHER @@map("calendar_event_type") }
+enum PreBidStatus { PREPARING SUBMITTED WON LOST @@map("pre_bid_status") }
+enum QuoteFollowUpStatus { SCHEDULED COMPLETED CANCELLED @@map("quote_follow_up_status") }
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique @db.VarChar(64)
+  name        String           @db.VarChar(100)
+  description String?
+  isActive    Boolean          @default(true)
+  permissions RolePermission[]
+  users       User[]
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  createdById String?          @db.Uuid
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  updatedById String?          @db.Uuid
+  version     Int              @default(1)
+  archivedAt  DateTime?        @db.Timestamptz(3)
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique @db.VarChar(100)
+  description String
+  roleLinks   RolePermission[]
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  createdById String?          @db.Uuid
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  updatedById String?          @db.Uuid
+  version     Int              @default(1)
+  archivedAt  DateTime?        @db.Timestamptz(3)
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String     @id @default(uuid()) @db.Uuid
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  createdById  String?    @db.Uuid
+  updatedAt    DateTime   @updatedAt @db.Timestamptz(3)
+  updatedById  String?    @db.Uuid
+  version      Int        @default(1)
+  archivedAt   DateTime?  @db.Timestamptz(3)
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id                       String                   @id @default(uuid()) @db.Uuid
+  email                    String                   @unique @db.VarChar(320)
+  name                     String                   @db.VarChar(160)
+  jobTitle                 String?                  @db.VarChar(120)
+  roleId                   String                   @db.Uuid
+  status                   UserStatus               @default(ACTIVE)
+  disciplineTags           String[]                 @default([])
+  avatarUrl                String?
+  locale                   String                   @default("en-PH") @db.VarChar(20)
+  notificationPreferences  Json?
+  role                     Role                     @relation(fields: [roleId], references: [id])
+  assignedLeads            LeadAssignee[]
+  assignmentHistory        LeadAssignmentHistory[]  @relation("LeadAssigneeHistory")
+  assignmentChanges        LeadAssignmentHistory[]  @relation("LeadAssignmentChangedBy")
+  stageChanges             StageHistory[]           @relation("StageChangedBy")
+  stuckLeads               Lead[]                   @relation("LeadStuckOwner")
+  projectManagedLeads      Lead[]                   @relation("LeadProjectManager")
+  authoredPosts            Post[]
+  postMentions             PostMention[]
+  reactions                Reaction[]
+  assignedTasks            Task[]                   @relation("TaskAssignee")
+  notifications            Notification[]
+  auditLogs                AuditLog[]
+  savedViews               SavedView[]
+  importRuns               ImportRun[]
+  idempotencyRecords       IdempotencyRecord[]
+  uploadedFiles            StoredFile[]
+  uploadedAttachments      Attachment[]             @relation("AttachmentUploader")
+  sentQuotes               Quote[]                  @relation("QuoteSender")
+  enteredFxRates           FxRate[]                 @relation("FxRateEnteredBy")
+  sentRfqs                 Rfq[]                    @relation("RfqSender")
+  verifiedPurchaseOrders   PurchaseOrder[]          @relation("PurchaseOrderVerifier")
+  completedHandovers       Handover[]               @relation("HandoverCompletedBy")
+  projectManagedHandovers  Handover[]               @relation("HandoverProjectManager")
+  completedChecklistItems  HandoverChecklistItem[]  @relation("ChecklistCompletedBy")
+  managedProjects          Project[]                @relation("ProjectManager")
+  ownedEngineeringItems    EngineeringRegisterItem[] @relation("EngineeringItemOwner")
+  createdSiteVisits        SiteVisit[]              @relation("SiteVisitCreator")
+  reviewedDeliverables     DesignDeliverable[]      @relation("DeliverableReviewer")
+  createdCalendarEvents    CalendarEvent[]          @relation("CalendarEventCreator")
+  assignedCalendarEvents   CalendarEvent[]          @relation("CalendarEventAssignee")
+  assignedQuoteFollowUps   QuoteFollowUp[]          @relation("QuoteFollowUpAssignee")
+  createdPreBidSubmissions PreBidSubmission[]       @relation("PreBidCreator")
+  createdAt                DateTime                 @default(now()) @db.Timestamptz(3)
+  createdById              String?                  @db.Uuid
+  updatedAt                DateTime                 @updatedAt @db.Timestamptz(3)
+  updatedById              String?                  @db.Uuid
+  version                  Int                      @default(1)
+  archivedAt               DateTime?                @db.Timestamptz(3)
+  @@index([roleId, status])
+  @@map("users")
+}
+
+model Currency {
+  code             String             @id @db.VarChar(3)
+  name             String             @db.VarChar(80)
+  minorUnit        Int                @default(2)
+  isBase           Boolean            @default(false)
+  isActive         Boolean            @default(true)
+  preferredClients Client[]           @relation("ClientPreferredCurrency")
+  leads            Lead[]             @relation("LeadQuoteCurrency")
+  boqBuyingLines   BoqLine[]          @relation("BoqBuyingCurrency")
+  quotes           Quote[]
+  fxRatesFrom      FxRate[]            @relation("FxRateFrom")
+  fxRatesTo        FxRate[]            @relation("FxRateTo")
+  products         Product[]           @relation("ProductCurrency")
+  supplierProducts SupplierProduct[]   @relation("SupplierProductCurrency")
+  rfqs             Rfq[]               @relation("RfqCurrency")
+  rfqLines         RfqLine[]           @relation("RfqLineCurrency")
+  purchaseOrders   PurchaseOrder[]
+  taxRules         TaxRule[]
+  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
+  createdById      String?             @db.Uuid
+  updatedAt        DateTime            @updatedAt @db.Timestamptz(3)
+  updatedById      String?             @db.Uuid
+  version          Int                 @default(1)
+  archivedAt       DateTime?           @db.Timestamptz(3)
+  @@map("currencies")
+}
+
+model Client {
+  id                    String    @id @default(uuid()) @db.Uuid
+  name                  String    @db.VarChar(200)
+  normalizedName        String    @db.VarChar(220)
+  industry              String?   @db.VarChar(120)
+  address               String?
+  notes                 String?
+  preferredCurrencyCode String?   @db.VarChar(3)
+  preferredCurrency     Currency? @relation("ClientPreferredCurrency", fields: [preferredCurrencyCode], references: [code])
+  contacts              Contact[]
+  sites                 Site[]
+  leads                 Lead[]
+  taxRules              TaxRule[]
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  createdById           String?   @db.Uuid
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+  updatedById           String?   @db.Uuid
+  version               Int       @default(1)
+  archivedAt            DateTime? @db.Timestamptz(3)
+  @@index([normalizedName])
+  @@map("clients")
+}
+
+model Contact {
+  id                String    @id @default(uuid()) @db.Uuid
+  clientId          String    @db.Uuid
+  name              String    @db.VarChar(160)
+  roleTitle         String?   @db.VarChar(120)
+  email             String?   @db.VarChar(320)
+  phone             String?   @db.VarChar(60)
+  preferredLanguage String?   @db.VarChar(20)
+  isPrimary         Boolean   @default(false)
+  client            Client    @relation(fields: [clientId], references: [id])
+  leads             Lead[]
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  createdById       String?   @db.Uuid
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+  updatedById       String?   @db.Uuid
+  version           Int       @default(1)
+  archivedAt        DateTime? @db.Timestamptz(3)
+  @@index([clientId, name])
+  @@map("contacts")
+}
+
+model Site {
+  id          String    @id @default(uuid()) @db.Uuid
+  clientId    String    @db.Uuid
+  name        String    @db.VarChar(160)
+  address     String
+  latitude    Decimal?  @db.Decimal(9, 6)
+  longitude   Decimal?  @db.Decimal(9, 6)
+  client      Client    @relation(fields: [clientId], references: [id])
+  leads       Lead[]
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  createdById String?   @db.Uuid
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  updatedById String?   @db.Uuid
+  version     Int       @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@index([clientId])
+  @@map("sites")
+}
+
+model StageDefinition {
+  id                  String         @id @default(uuid()) @db.Uuid
+  key                 String         @unique @db.VarChar(48)
+  label               String         @db.VarChar(100)
+  sortOrder           Int
+  color               String         @default("blue") @db.VarChar(24)
+  requiresStuckReason Boolean        @default(false)
+  requiresLostReason  Boolean        @default(false)
+  isActive            Boolean        @default(true)
+  leads               Lead[]
+  changesFrom         StageHistory[] @relation("StageHistoryFrom")
+  changesTo           StageHistory[] @relation("StageHistoryTo")
+  createdAt           DateTime       @default(now()) @db.Timestamptz(3)
+  createdById         String?        @db.Uuid
+  updatedAt           DateTime       @updatedAt @db.Timestamptz(3)
+  updatedById         String?        @db.Uuid
+  version             Int            @default(1)
+  archivedAt          DateTime?      @db.Timestamptz(3)
+  @@index([sortOrder])
+  @@map("stage_definitions")
+}
+
+model LeadTypeDefinition {
+  id               String   @id @default(uuid()) @db.Uuid
+  key              String   @unique @db.VarChar(64)
+  label            String   @db.VarChar(100)
+  sortOrder        Int
+  requiredFields   String[] @default([])
+  defaultChecklist Json?
+  isActive         Boolean  @default(true)
+  leads            Lead[]
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  createdById      String?  @db.Uuid
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+  updatedById      String?  @db.Uuid
+  version          Int      @default(1)
+  archivedAt       DateTime? @db.Timestamptz(3)
+  @@index([sortOrder])
+  @@map("lead_type_definitions")
+}
+
+model LeadSourceDefinition {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique @db.VarChar(64)
+  label       String   @db.VarChar(100)
+  sortOrder   Int
+  isActive    Boolean  @default(true)
+  leads       Lead[]
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?  @db.Uuid
+  version     Int      @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@index([sortOrder])
+  @@map("lead_source_definitions")
+}
+
+model LostReason {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique @db.VarChar(64)
+  label       String   @db.VarChar(120)
+  isActive    Boolean  @default(true)
+  leads       Lead[]
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?  @db.Uuid
+  version     Int      @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@map("lost_reasons")
+}
+
+model DisciplineTemplate {
+  id              String   @id @default(uuid()) @db.Uuid
+  key             String   @unique @db.VarChar(64)
+  label           String   @db.VarChar(120)
+  iconKey         String?  @db.VarChar(80)
+  scopeQuestions  Json
+  defaultSections Json?
+  isActive        Boolean  @default(true)
+  leads           Lead[]
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  createdById     String?  @db.Uuid
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  updatedById     String?  @db.Uuid
+  version         Int      @default(1)
+  archivedAt      DateTime? @db.Timestamptz(3)
+  @@map("discipline_templates")
+}
+
+model Lead {
+  id                   String                @id @default(uuid()) @db.Uuid
+  leadNo               String                @unique @db.VarChar(40)
+  externalRef          String?               @unique @db.VarChar(120)
+  name                 String                @db.VarChar(240)
+  description          String?
+  designObjectives     String?
+  clientId             String?               @db.Uuid
+  contactId            String?               @db.Uuid
+  siteId               String?               @db.Uuid
+  typeId               String?               @db.Uuid
+  sourceId             String?               @db.Uuid
+  stageId              String                @db.Uuid
+  lostReasonId         String?               @db.Uuid
+  stuckReason          String?
+  stuckOwnerId         String?               @db.Uuid
+  projectManagerId     String?               @db.Uuid
+  disciplineTemplateId String?               @db.Uuid
+  dueDate              DateTime?             @db.Date
+  timelineStart        DateTime?             @db.Date
+  timelineEnd          DateTime?             @db.Date
+  scopeIn              String?
+  scopeOut             String?
+  standards            String?
+  siteConditions       Json?
+  ioCounts             Json?
+  protocols            String[]              @default([])
+  powerRatings         Json?
+  environment          Json?
+  quoteCurrencyCode    String?               @db.VarChar(3)
+  priority             String                @default("normal") @db.VarChar(20)
+  importFlags          String[]              @default([])
+  client               Client?               @relation(fields: [clientId], references: [id])
+  contact              Contact?              @relation(fields: [contactId], references: [id])
+  site                 Site?                 @relation(fields: [siteId], references: [id])
+  type                 LeadTypeDefinition?   @relation(fields: [typeId], references: [id])
+  source               LeadSourceDefinition? @relation(fields: [sourceId], references: [id])
+  stage                StageDefinition       @relation(fields: [stageId], references: [id])
+  lostReason           LostReason?           @relation(fields: [lostReasonId], references: [id])
+  stuckOwner           User?                 @relation("LeadStuckOwner", fields: [stuckOwnerId], references: [id])
+  projectManager       User?                 @relation("LeadProjectManager", fields: [projectManagerId], references: [id])
+  disciplineTemplate   DisciplineTemplate?   @relation(fields: [disciplineTemplateId], references: [id])
+  quoteCurrency        Currency?             @relation("LeadQuoteCurrency", fields: [quoteCurrencyCode], references: [code])
+  assignees            LeadAssignee[]
+  assignmentHistory    LeadAssignmentHistory[]
+  stageHistory         StageHistory[]
+  engineeringItems     EngineeringRegisterItem[]
+  siteVisits           SiteVisit[]
+  deliverables         DesignDeliverable[]
+  boqLines             BoqLine[]
+  quotes               Quote[]
+  rfqs                 Rfq[]
+  posts                Post[]
+  tasks                Task[]
+  calendarEvents       CalendarEvent[]
+  quoteFollowUps       QuoteFollowUp[]
+  preBidSubmissions    PreBidSubmission[]
+  purchaseOrders       PurchaseOrder[]
+  handover             Handover?
+  project              Project?
+  createdAt            DateTime              @default(now()) @db.Timestamptz(3)
+  createdById          String?               @db.Uuid
+  updatedAt            DateTime              @updatedAt @db.Timestamptz(3)
+  updatedById          String?               @db.Uuid
+  version              Int                   @default(1)
+  archivedAt           DateTime?             @db.Timestamptz(3)
+  @@index([stageId, updatedAt])
+  @@index([clientId])
+  @@index([projectManagerId])
+  @@map("leads")
+}
+
+model LeadAssignee {
+  id          String   @id @default(uuid()) @db.Uuid
+  leadId      String   @db.Uuid
+  userId      String   @db.Uuid
+  roleOnLead  String   @default("contributor") @db.VarChar(40)
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?  @db.Uuid
+  version     Int      @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@unique([leadId, userId])
+  @@index([userId])
+  @@map("lead_assignees")
+}
+
+model LeadAssignmentHistory {
+  id           String   @id @default(uuid()) @db.Uuid
+  leadId       String   @db.Uuid
+  userId       String   @db.Uuid
+  assignedById String?  @db.Uuid
+  action       String   @db.VarChar(24)
+  reason       String?
+  changedAt    DateTime @default(now()) @db.Timestamptz(3)
+  lead         Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user         User     @relation("LeadAssigneeHistory", fields: [userId], references: [id])
+  assignedBy   User?    @relation("LeadAssignmentChangedBy", fields: [assignedById], references: [id])
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  createdById  String?  @db.Uuid
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  updatedById  String?  @db.Uuid
+  version      Int      @default(1)
+  archivedAt   DateTime? @db.Timestamptz(3)
+  @@index([leadId, changedAt])
+  @@map("lead_assignment_history")
+}
+
+model StageHistory {
+  id          String          @id @default(uuid()) @db.Uuid
+  leadId      String          @db.Uuid
+  fromStageId String?         @db.Uuid
+  toStageId   String          @db.Uuid
+  changedById String?         @db.Uuid
+  reason      String?
+  changedAt   DateTime        @default(now()) @db.Timestamptz(3)
+  lead        Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  fromStage   StageDefinition? @relation("StageHistoryFrom", fields: [fromStageId], references: [id])
+  toStage     StageDefinition @relation("StageHistoryTo", fields: [toStageId], references: [id])
+  changedBy   User?           @relation("StageChangedBy", fields: [changedById], references: [id])
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  createdById String?         @db.Uuid
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(3)
+  updatedById String?         @db.Uuid
+  version     Int             @default(1)
+  archivedAt  DateTime?       @db.Timestamptz(3)
+  @@index([leadId, changedAt])
+  @@map("stage_history")
+}
+
+model EngineeringRegisterItem {
+  id          String                @id @default(uuid()) @db.Uuid
+  leadId      String                @db.Uuid
+  kind        EngineeringItemKind
+  title       String                @db.VarChar(240)
+  description String?
+  ownerId     String?               @db.Uuid
+  status      EngineeringItemStatus @default(OPEN)
+  dueDate     DateTime?             @db.Date
+  resolvedAt  DateTime?             @db.Timestamptz(3)
+  lead        Lead                  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  owner       User?                 @relation("EngineeringItemOwner", fields: [ownerId], references: [id])
+  createdAt   DateTime              @default(now()) @db.Timestamptz(3)
+  createdById String?               @db.Uuid
+  updatedAt   DateTime              @updatedAt @db.Timestamptz(3)
+  updatedById String?               @db.Uuid
+  version     Int                   @default(1)
+  archivedAt  DateTime?             @db.Timestamptz(3)
+  @@index([leadId, kind, status])
+  @@map("engineering_register_items")
+}
+
+model SiteVisit {
+  id          String          @id @default(uuid()) @db.Uuid
+  leadId      String          @db.Uuid
+  scheduledAt DateTime        @db.Timestamptz(3)
+  completedAt DateTime?       @db.Timestamptz(3)
+  status      SiteVisitStatus @default(PLANNED)
+  findings    String?
+  checklist   Json?
+  createdById String?         @db.Uuid
+  lead        Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  createdBy   User?           @relation("SiteVisitCreator", fields: [createdById], references: [id])
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(3)
+  updatedById String?         @db.Uuid
+  version     Int             @default(1)
+  archivedAt  DateTime?       @db.Timestamptz(3)
+  @@index([leadId, scheduledAt])
+  @@map("site_visits")
+}
+
+model DesignDeliverable {
+  id            String           @id @default(uuid()) @db.Uuid
+  leadId        String           @db.Uuid
+  kind          String           @db.VarChar(80)
+  title         String           @db.VarChar(240)
+  revision      String           @default("A") @db.VarChar(20)
+  status        DeliverableStatus @default(DRAFT)
+  dueDate       DateTime?        @db.Date
+  fileId        String?          @db.Uuid
+  reviewedById  String?          @db.Uuid
+  reviewedAt    DateTime?        @db.Timestamptz(3)
+  reviewNotes   String?
+  lead          Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  file          StoredFile?      @relation("DeliverableFile", fields: [fileId], references: [id])
+  reviewedBy    User?            @relation("DeliverableReviewer", fields: [reviewedById], references: [id])
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  createdById   String?          @db.Uuid
+  updatedAt     DateTime         @updatedAt @db.Timestamptz(3)
+  updatedById   String?          @db.Uuid
+  version       Int              @default(1)
+  archivedAt    DateTime?        @db.Timestamptz(3)
+  @@index([leadId, status])
+  @@map("design_deliverables")
+}
+
+model Unit {
+  id          String      @id @default(uuid()) @db.Uuid
+  code        String      @unique @db.VarChar(24)
+  label       String      @db.VarChar(80)
+  isActive    Boolean     @default(true)
+  aliases     UnitAlias[]
+  boqLines    BoqLine[]
+  products    Product[]
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  createdById String?     @db.Uuid
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(3)
+  updatedById String?     @db.Uuid
+  version     Int         @default(1)
+  archivedAt  DateTime?   @db.Timestamptz(3)
+  @@map("units")
+}
+
+model UnitAlias {
+  id              String   @id @default(uuid()) @db.Uuid
+  unitId          String   @db.Uuid
+  alias           String   @db.VarChar(40)
+  normalizedAlias String   @unique @db.VarChar(40)
+  unit            Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  createdById     String?  @db.Uuid
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  updatedById     String?  @db.Uuid
+  version         Int      @default(1)
+  archivedAt      DateTime? @db.Timestamptz(3)
+  @@index([unitId])
+  @@map("unit_aliases")
+}
+
+model BoqLine {
+  id                 String          @id @default(uuid()) @db.Uuid
+  leadId             String          @db.Uuid
+  section            String?         @db.VarChar(120)
+  position           Int
+  description        String
+  modelPartNo        String?         @db.VarChar(120)
+  quantity           Decimal         @db.Decimal(18, 4)
+  unitId             String          @db.Uuid
+  note               String?         @db.VarChar(2000)
+  noteFlag           BoqNoteFlag     @default(NORMAL)
+  catalogProductId   String?         @db.Uuid
+  supplierId         String?         @db.Uuid
+  buyingPrice        Decimal?        @db.Decimal(18, 4)
+  buyingCurrencyCode String?         @db.VarChar(3)
+  priceStatus        BoqPriceStatus @default(PENDING)
+  externalRef        String?         @db.VarChar(120)
+  lead               Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  unit               Unit            @relation(fields: [unitId], references: [id])
+  catalogProduct     Product?        @relation("BoqCatalogProduct", fields: [catalogProductId], references: [id])
+  supplier           Supplier?       @relation(fields: [supplierId], references: [id])
+  buyingCurrency     Currency?       @relation("BoqBuyingCurrency", fields: [buyingCurrencyCode], references: [code])
+  quoteLines         QuoteLine[]
+  rfqLines           RfqLine[]
+  createdAt          DateTime        @default(now()) @db.Timestamptz(3)
+  createdById        String?         @db.Uuid
+  updatedAt          DateTime        @updatedAt @db.Timestamptz(3)
+  updatedById        String?         @db.Uuid
+  version            Int             @default(1)
+  archivedAt         DateTime?       @db.Timestamptz(3)
+  @@unique([leadId, position])
+  @@index([leadId, section])
+  @@map("boq_lines")
+}
+
+model ProductCategory {
+  id          String    @id @default(uuid()) @db.Uuid
+  key         String    @unique @db.VarChar(64)
+  label       String    @db.VarChar(120)
+  isActive    Boolean   @default(true)
+  products    Product[]
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  createdById String?   @db.Uuid
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  updatedById String?   @db.Uuid
+  version     Int       @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@map("product_categories")
+}
+
+model Product {
+  id                String          @id @default(uuid()) @db.Uuid
+  partNo            String          @unique @db.VarChar(100)
+  description       String
+  brand             String?         @db.VarChar(120)
+  categoryId        String?         @db.Uuid
+  unitId            String          @db.Uuid
+  defaultSupplierId String?         @db.Uuid
+  listBuyingPrice   Decimal?        @db.Decimal(18, 4)
+  currencyCode      String?         @db.VarChar(3)
+  datasheetFileId   String?         @db.Uuid
+  isActive          Boolean         @default(true)
+  category          ProductCategory? @relation(fields: [categoryId], references: [id])
+  unit              Unit            @relation(fields: [unitId], references: [id])
+  defaultSupplier   Supplier?       @relation("DefaultSupplier", fields: [defaultSupplierId], references: [id])
+  currency          Currency?       @relation("ProductCurrency", fields: [currencyCode], references: [code])
+  datasheetFile     StoredFile?     @relation("ProductDatasheet", fields: [datasheetFileId], references: [id])
+  boqLines          BoqLine[]       @relation("BoqCatalogProduct")
+  supplierProducts  SupplierProduct[]
+  createdAt         DateTime        @default(now()) @db.Timestamptz(3)
+  createdById       String?         @db.Uuid
+  updatedAt         DateTime        @updatedAt @db.Timestamptz(3)
+  updatedById       String?         @db.Uuid
+  version           Int             @default(1)
+  archivedAt        DateTime?       @db.Timestamptz(3)
+  @@index([description])
+  @@index([categoryId])
+  @@map("products")
+}
+
+model Supplier {
+  id               String            @id @default(uuid()) @db.Uuid
+  name             String            @db.VarChar(200)
+  normalizedName   String            @db.VarChar(220)
+  brands           String[]          @default([])
+  paymentTerms     String?
+  leadTimeDays     Int?
+  notes            String?
+  status           String            @default("active") @db.VarChar(24)
+  defaultProducts  Product[]         @relation("DefaultSupplier")
+  supplierProducts SupplierProduct[]
+  contacts         SupplierContact[]
+  rfqs             Rfq[]
+  boqLines         BoqLine[]
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  createdById      String?           @db.Uuid
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  updatedById      String?           @db.Uuid
+  version          Int               @default(1)
+  archivedAt       DateTime?         @db.Timestamptz(3)
+  @@index([normalizedName])
+  @@map("suppliers")
+}
+
+model SupplierProduct {
+  id           String    @id @default(uuid()) @db.Uuid
+  supplierId   String    @db.Uuid
+  productId    String    @db.Uuid
+  supplierSku  String?   @db.VarChar(100)
+  lastPrice    Decimal?  @db.Decimal(18, 4)
+  currencyCode String?   @db.VarChar(3)
+  leadTimeDays Int?
+  priceDate    DateTime? @db.Date
+  supplier     Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  product      Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  currency     Currency? @relation("SupplierProductCurrency", fields: [currencyCode], references: [code])
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  createdById  String?   @db.Uuid
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  updatedById  String?   @db.Uuid
+  version      Int       @default(1)
+  archivedAt   DateTime? @db.Timestamptz(3)
+  @@unique([supplierId, productId])
+  @@map("supplier_products")
+}
+
+model SupplierContact {
+  id          String   @id @default(uuid()) @db.Uuid
+  supplierId  String   @db.Uuid
+  name        String   @db.VarChar(160)
+  roleTitle   String?  @db.VarChar(120)
+  email       String?  @db.VarChar(320)
+  phone       String?  @db.VarChar(60)
+  isPrimary   Boolean  @default(false)
+  supplier    Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?  @db.Uuid
+  version     Int      @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@index([supplierId])
+  @@map("supplier_contacts")
+}
+
+model Quote {
+  id                 String       @id @default(uuid()) @db.Uuid
+  leadId             String       @db.Uuid
+  quoteNo            String       @db.VarChar(48)
+  revision           Int          @default(1)
+  status             QuoteStatus  @default(DRAFT)
+  currencyCode       String       @db.VarChar(3)
+  taxRuleId          String?      @db.Uuid
+  markupPctSnapshot  Decimal      @db.Decimal(7, 4)
+  fxSnapshot         Json
+  taxRuleSnapshot    Json
+  taxRateSnapshot    Decimal      @db.Decimal(7, 4)
+  subtotal           Decimal      @default(0) @db.Decimal(18, 4)
+  taxTotal           Decimal      @default(0) @db.Decimal(18, 4)
+  grandTotal         Decimal      @default(0) @db.Decimal(18, 4)
+  costTotal          Decimal?     @db.Decimal(18, 4)
+  marginTotal        Decimal?     @db.Decimal(18, 4)
+  marginPct          Decimal?     @db.Decimal(9, 4)
+  showNotes          Boolean      @default(false)
+  validityDate       DateTime?    @db.Date
+  paymentTerms       String?
+  deliveryTerms      String?
+  exclusions         String?
+  sentAt             DateTime?    @db.Timestamptz(3)
+  sentById           String?      @db.Uuid
+  acceptedAt         DateTime?    @db.Timestamptz(3)
+  documentFileId     String?      @db.Uuid
+  lead               Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  currency           Currency     @relation(fields: [currencyCode], references: [code])
+  taxRule            TaxRule?     @relation(fields: [taxRuleId], references: [id])
+  sentBy             User?        @relation("QuoteSender", fields: [sentById], references: [id])
+  documentFile       StoredFile?  @relation("QuoteDocument", fields: [documentFileId], references: [id])
+  lines              QuoteLine[]
+  purchaseOrders     PurchaseOrder[]
+  followUps          QuoteFollowUp[]
+  createdAt          DateTime     @default(now()) @db.Timestamptz(3)
+  createdById        String?      @db.Uuid
+  updatedAt          DateTime     @updatedAt @db.Timestamptz(3)
+  updatedById        String?      @db.Uuid
+  version            Int          @default(1)
+  archivedAt         DateTime?    @db.Timestamptz(3)
+  @@unique([quoteNo, revision])
+  @@index([leadId, createdAt])
+  @@map("quotes")
+}
+
+model QuoteLine {
+  id          String   @id @default(uuid()) @db.Uuid
+  quoteId     String   @db.Uuid
+  boqLineId   String?  @db.Uuid
+  description String
+  note        String?  @db.VarChar(2000)
+  quantity    Decimal  @db.Decimal(18, 4)
+  unit        String   @db.VarChar(40)
+  unitPrice   Decimal  @db.Decimal(18, 4)
+  lineTotal   Decimal  @db.Decimal(18, 4)
+  unitCost    Decimal? @db.Decimal(18, 4)
+  quote       Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  boqLine     BoqLine? @relation(fields: [boqLineId], references: [id])
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?  @db.Uuid
+  version     Int      @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@index([quoteId])
+  @@map("quote_lines")
+}
+
+model FxRate {
+  id               String   @id @default(uuid()) @db.Uuid
+  fromCurrencyCode String   @db.VarChar(3)
+  toCurrencyCode   String   @db.VarChar(3)
+  rate             Decimal  @db.Decimal(20, 10)
+  effectiveDate    DateTime @db.Date
+  source           String?  @db.VarChar(120)
+  enteredById      String?  @db.Uuid
+  fromCurrency     Currency @relation("FxRateFrom", fields: [fromCurrencyCode], references: [code])
+  toCurrency       Currency @relation("FxRateTo", fields: [toCurrencyCode], references: [code])
+  enteredBy        User?    @relation("FxRateEnteredBy", fields: [enteredById], references: [id])
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  createdById      String?  @db.Uuid
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+  updatedById      String?  @db.Uuid
+  version          Int      @default(1)
+  archivedAt       DateTime? @db.Timestamptz(3)
+  @@unique([fromCurrencyCode, toCurrencyCode, effectiveDate])
+  @@index([fromCurrencyCode, toCurrencyCode, effectiveDate])
+  @@map("fx_rates")
+}
+
+model TaxRule {
+  id            String   @id @default(uuid()) @db.Uuid
+  ruleKey       String   @unique @db.VarChar(100)
+  name          String   @db.VarChar(120)
+  currencyCode  String   @db.VarChar(3)
+  clientId      String?  @db.Uuid
+  ratePct       Decimal  @db.Decimal(7, 4)
+  effectiveFrom DateTime @db.Date
+  effectiveTo   DateTime? @db.Date
+  isDefault     Boolean  @default(false)
+  currency      Currency @relation(fields: [currencyCode], references: [code])
+  client        Client?  @relation(fields: [clientId], references: [id])
+  quotes        Quote[]
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  createdById   String?  @db.Uuid
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+  updatedById   String?  @db.Uuid
+  version       Int      @default(1)
+  archivedAt    DateTime? @db.Timestamptz(3)
+  @@index([currencyCode, clientId, effectiveFrom])
+  @@map("tax_rules")
+}
+
+model Rfq {
+  id                    String     @id @default(uuid()) @db.Uuid
+  leadId                String     @db.Uuid
+  supplierId            String     @db.Uuid
+  rfqNo                 String     @unique @db.VarChar(48)
+  status                RfqStatus  @default(DRAFT)
+  sentAt                DateTime?  @db.Timestamptz(3)
+  sentById              String?    @db.Uuid
+  replyDueDate          DateTime?  @db.Date
+  replyReceivedAt       DateTime?  @db.Timestamptz(3)
+  currencyRequestedCode String?    @db.VarChar(3)
+  notes                 String?
+  lead                  Lead       @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  supplier              Supplier   @relation(fields: [supplierId], references: [id])
+  currencyRequested     Currency?  @relation("RfqCurrency", fields: [currencyRequestedCode], references: [code])
+  sentBy                User?      @relation("RfqSender", fields: [sentById], references: [id])
+  lines                 RfqLine[]
+  createdAt             DateTime   @default(now()) @db.Timestamptz(3)
+  createdById           String?    @db.Uuid
+  updatedAt             DateTime   @updatedAt @db.Timestamptz(3)
+  updatedById           String?    @db.Uuid
+  version               Int        @default(1)
+  archivedAt            DateTime?  @db.Timestamptz(3)
+  @@index([leadId, status])
+  @@map("rfqs")
+}
+
+model RfqLine {
+  id                  String    @id @default(uuid()) @db.Uuid
+  rfqId               String    @db.Uuid
+  boqLineId           String?   @db.Uuid
+  description         String
+  quantity            Decimal   @db.Decimal(18, 4)
+  unit                String    @db.VarChar(40)
+  note                String?   @db.VarChar(2000)
+  quotedPrice         Decimal?  @db.Decimal(18, 4)
+  quotedCurrencyCode  String?   @db.VarChar(3)
+  quotedLeadTimeDays  Int?
+  supplierNote        String?
+  rfq                 Rfq       @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  boqLine             BoqLine?  @relation(fields: [boqLineId], references: [id])
+  quotedCurrency      Currency? @relation("RfqLineCurrency", fields: [quotedCurrencyCode], references: [code])
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  createdById         String?   @db.Uuid
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+  updatedById         String?   @db.Uuid
+  version             Int       @default(1)
+  archivedAt          DateTime? @db.Timestamptz(3)
+  @@index([rfqId])
+  @@map("rfq_lines")
+}
+
+model Post {
+  id           String      @id @default(uuid()) @db.Uuid
+  leadId       String      @db.Uuid
+  authorId     String      @db.Uuid
+  parentPostId String?     @db.Uuid
+  kind         PostKind    @default(UPDATE)
+  body         String
+  languageHint String?     @db.VarChar(20)
+  pinned       Boolean     @default(false)
+  editedAt     DateTime?   @db.Timestamptz(3)
+  lead         Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  author       User        @relation(fields: [authorId], references: [id])
+  parentPost   Post?       @relation("PostReplies", fields: [parentPostId], references: [id])
+  replies      Post[]      @relation("PostReplies")
+  mentions     PostMention[]
+  reactions    Reaction[]
+  tasks        Task[]
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  createdById  String?     @db.Uuid
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
+  updatedById  String?     @db.Uuid
+  version      Int         @default(1)
+  archivedAt   DateTime?   @db.Timestamptz(3)
+  @@index([leadId, createdAt])
+  @@index([parentPostId])
+  @@map("posts")
+}
+
+model PostMention {
+  id          String   @id @default(uuid()) @db.Uuid
+  postId      String   @db.Uuid
+  userId      String   @db.Uuid
+  mentionText String?  @db.VarChar(160)
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?  @db.Uuid
+  version     Int      @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@unique([postId, userId])
+  @@map("post_mentions")
+}
+
+model Reaction {
+  id          String   @id @default(uuid()) @db.Uuid
+  postId      String   @db.Uuid
+  userId      String   @db.Uuid
+  emoji       String   @default("like") @db.VarChar(32)
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?  @db.Uuid
+  version     Int      @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@unique([postId, userId, emoji])
+  @@map("reactions")
+}
+
+model StoredFile {
+  id                  String           @id @default(uuid()) @db.Uuid
+  storageKey          String           @unique @db.VarChar(500)
+  originalName        String           @db.VarChar(255)
+  mimeType            String           @db.VarChar(160)
+  sizeBytes           BigInt
+  checksum            String?          @db.VarChar(128)
+  uploadedById        String?          @db.Uuid
+  status              FileStatus       @default(UPLOADED)
+  scannedAt           DateTime?        @db.Timestamptz(3)
+  uploadedBy          User?            @relation(fields: [uploadedById], references: [id])
+  attachments         Attachment[]
+  quoteDocuments      Quote[]          @relation("QuoteDocument")
+  productDatasheets   Product[]        @relation("ProductDatasheet")
+  purchaseOrderFiles  PurchaseOrder[]  @relation("PurchaseOrderFile")
+  deliverableFiles    DesignDeliverable[] @relation("DeliverableFile")
+  preBidDocuments     PreBidSubmission[] @relation("PreBidDocument")
+  createdAt           DateTime         @default(now()) @db.Timestamptz(3)
+  createdById         String?          @db.Uuid
+  updatedAt           DateTime         @updatedAt @db.Timestamptz(3)
+  updatedById         String?          @db.Uuid
+  version             Int              @default(1)
+  archivedAt          DateTime?        @db.Timestamptz(3)
+  @@index([uploadedById, createdAt])
+  @@map("stored_files")
+}
+
+model Attachment {
+  id           String         @id @default(uuid()) @db.Uuid
+  ownerType    String         @db.VarChar(48)
+  ownerId      String         @db.Uuid
+  fileId       String         @db.Uuid
+  kind         AttachmentKind @default(OTHER)
+  fileVersion  Int            @default(1)
+  uploadedById String?        @db.Uuid
+  file         StoredFile     @relation(fields: [fileId], references: [id])
+  uploadedBy   User?          @relation("AttachmentUploader", fields: [uploadedById], references: [id])
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+  createdById  String?        @db.Uuid
+  updatedAt    DateTime       @updatedAt @db.Timestamptz(3)
+  updatedById  String?        @db.Uuid
+  version      Int            @default(1)
+  archivedAt   DateTime?      @db.Timestamptz(3)
+  @@unique([ownerType, ownerId, fileId, fileVersion])
+  @@index([ownerType, ownerId])
+  @@map("attachments")
+}
+
+model Task {
+  id              String     @id @default(uuid()) @db.Uuid
+  leadId          String     @db.Uuid
+  title           String     @db.VarChar(240)
+  description     String?
+  assignedToId    String?    @db.Uuid
+  dueDate         DateTime?  @db.Date
+  status          TaskStatus @default(OPEN)
+  parentTaskId    String?    @db.Uuid
+  dependsOnTaskId String?    @db.Uuid
+  sourcePostId    String?    @db.Uuid
+  completedAt     DateTime?  @db.Timestamptz(3)
+  lead            Lead       @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignedTo      User?      @relation("TaskAssignee", fields: [assignedToId], references: [id])
+  parentTask      Task?      @relation("TaskSubtasks", fields: [parentTaskId], references: [id])
+  subtasks        Task[]     @relation("TaskSubtasks")
+  dependsOnTask   Task?      @relation("TaskDependencies", fields: [dependsOnTaskId], references: [id])
+  dependentTasks  Task[]     @relation("TaskDependencies")
+  sourcePost      Post?      @relation(fields: [sourcePostId], references: [id])
+  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
+  createdById     String?    @db.Uuid
+  updatedAt       DateTime   @updatedAt @db.Timestamptz(3)
+  updatedById     String?    @db.Uuid
+  version         Int        @default(1)
+  archivedAt      DateTime?  @db.Timestamptz(3)
+  @@index([leadId, status])
+  @@index([assignedToId, dueDate])
+  @@map("tasks")
+}
+
+model CalendarEvent {
+  id           String            @id @default(uuid()) @db.Uuid
+  leadId       String?           @db.Uuid
+  type         CalendarEventType
+  title        String            @db.VarChar(240)
+  startAt      DateTime          @db.Timestamptz(3)
+  endAt        DateTime?         @db.Timestamptz(3)
+  location     String?
+  assignedToId String?           @db.Uuid
+  createdById  String?           @db.Uuid
+  lead         Lead?             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignedTo   User?             @relation("CalendarEventAssignee", fields: [assignedToId], references: [id])
+  createdBy    User?             @relation("CalendarEventCreator", fields: [createdById], references: [id])
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
+  updatedById  String?           @db.Uuid
+  version      Int               @default(1)
+  archivedAt   DateTime?         @db.Timestamptz(3)
+  @@index([startAt, endAt])
+  @@index([assignedToId, startAt])
+  @@map("calendar_events")
+}
+
+model QuoteFollowUp {
+  id           String              @id @default(uuid()) @db.Uuid
+  leadId       String              @db.Uuid
+  quoteId      String              @db.Uuid
+  assignedToId String?             @db.Uuid
+  scheduledAt  DateTime            @db.Timestamptz(3)
+  status       QuoteFollowUpStatus @default(SCHEDULED)
+  completedAt  DateTime?           @db.Timestamptz(3)
+  notes        String?
+  lead         Lead                @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  quote        Quote               @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  assignedTo   User?               @relation("QuoteFollowUpAssignee", fields: [assignedToId], references: [id])
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+  createdById  String?             @db.Uuid
+  updatedAt    DateTime            @updatedAt @db.Timestamptz(3)
+  updatedById  String?             @db.Uuid
+  version      Int                 @default(1)
+  archivedAt   DateTime?           @db.Timestamptz(3)
+  @@index([scheduledAt, status])
+  @@map("quote_follow_ups")
+}
+
+model PreBidSubmission {
+  id             String       @id @default(uuid()) @db.Uuid
+  leadId         String       @db.Uuid
+  deadline       DateTime?    @db.Timestamptz(3)
+  status         PreBidStatus @default(PREPARING)
+  bidBondStatus  String?      @db.VarChar(40)
+  documentFileId String?      @db.Uuid
+  submittedAt    DateTime?    @db.Timestamptz(3)
+  notes          String?
+  createdById    String?      @db.Uuid
+  lead           Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  documentFile   StoredFile?  @relation("PreBidDocument", fields: [documentFileId], references: [id])
+  createdBy      User?        @relation("PreBidCreator", fields: [createdById], references: [id])
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+  updatedById    String?      @db.Uuid
+  version        Int          @default(1)
+  archivedAt     DateTime?    @db.Timestamptz(3)
+  @@index([leadId, deadline])
+  @@map("pre_bid_submissions")
+}
+
+model PurchaseOrder {
+  id              String   @id @default(uuid()) @db.Uuid
+  leadId          String   @db.Uuid
+  quoteId         String?  @db.Uuid
+  poNo            String   @db.VarChar(100)
+  poDate          DateTime? @db.Date
+  amount          Decimal  @db.Decimal(18, 4)
+  currencyCode    String   @db.VarChar(3)
+  receivedFileId  String?  @db.Uuid
+  verifiedById    String?  @db.Uuid
+  verifiedAt      DateTime? @db.Timestamptz(3)
+  varianceVsQuote Decimal? @db.Decimal(18, 4)
+  note            String?
+  lead            Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  quote           Quote?   @relation(fields: [quoteId], references: [id])
+  currency        Currency @relation(fields: [currencyCode], references: [code])
+  receivedFile    StoredFile? @relation("PurchaseOrderFile", fields: [receivedFileId], references: [id])
+  verifiedBy      User?    @relation("PurchaseOrderVerifier", fields: [verifiedById], references: [id])
+  project         Project?
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  createdById     String?  @db.Uuid
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  updatedById     String?  @db.Uuid
+  version         Int      @default(1)
+  archivedAt      DateTime? @db.Timestamptz(3)
+  @@index([leadId, poDate])
+  @@map("purchase_orders")
+}
+
+model Handover {
+  id                         String                  @id @default(uuid()) @db.Uuid
+  leadId                     String                  @unique @db.Uuid
+  projectManagerId           String?                 @db.Uuid
+  projectCode                String?                 @unique @db.VarChar(64)
+  procurementListGeneratedAt DateTime?               @db.Timestamptz(3)
+  kickoffAt                  DateTime?               @db.Timestamptz(3)
+  clientNotifiedAt           DateTime?               @db.Timestamptz(3)
+  completedById              String?                 @db.Uuid
+  completedAt                DateTime?               @db.Timestamptz(3)
+  notes                      String?
+  lead                       Lead                    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  projectManager             User?                   @relation("HandoverProjectManager", fields: [projectManagerId], references: [id])
+  completedBy                User?                   @relation("HandoverCompletedBy", fields: [completedById], references: [id])
+  checklistItems             HandoverChecklistItem[]
+  project                    Project?
+  createdAt                  DateTime                @default(now()) @db.Timestamptz(3)
+  createdById                String?                 @db.Uuid
+  updatedAt                  DateTime                @updatedAt @db.Timestamptz(3)
+  updatedById                String?                 @db.Uuid
+  version                    Int                     @default(1)
+  archivedAt                 DateTime?               @db.Timestamptz(3)
+  @@map("handovers")
+}
+
+model ChecklistItemDef {
+  id             String                  @id @default(uuid()) @db.Uuid
+  key            String                  @unique @db.VarChar(80)
+  label          String                  @db.VarChar(200)
+  sortOrder      Int
+  isRequired     Boolean                 @default(true)
+  autoCheckRule  String?                 @db.VarChar(80)
+  isActive       Boolean                 @default(true)
+  handoverItems  HandoverChecklistItem[]
+  createdAt      DateTime                @default(now()) @db.Timestamptz(3)
+  createdById    String?                 @db.Uuid
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(3)
+  updatedById    String?                 @db.Uuid
+  version        Int                     @default(1)
+  archivedAt     DateTime?               @db.Timestamptz(3)
+  @@index([sortOrder])
+  @@map("checklist_item_defs")
+}
+
+model HandoverChecklistItem {
+  id             String           @id @default(uuid()) @db.Uuid
+  handoverId     String           @db.Uuid
+  definitionId   String           @db.Uuid
+  isComplete     Boolean          @default(false)
+  completedById  String?          @db.Uuid
+  completedAt    DateTime?        @db.Timestamptz(3)
+  notes          String?
+  handover       Handover         @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+  definition     ChecklistItemDef @relation(fields: [definitionId], references: [id])
+  completedBy    User?            @relation("ChecklistCompletedBy", fields: [completedById], references: [id])
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  createdById    String?          @db.Uuid
+  updatedAt      DateTime         @updatedAt @db.Timestamptz(3)
+  updatedById    String?          @db.Uuid
+  version        Int              @default(1)
+  archivedAt     DateTime?        @db.Timestamptz(3)
+  @@unique([handoverId, definitionId])
+  @@map("handover_checklist_items")
+}
+
+model Project {
+  id               String        @id @default(uuid()) @db.Uuid
+  projectCode      String        @unique @db.VarChar(64)
+  leadId           String        @unique @db.Uuid
+  purchaseOrderId  String        @unique @db.Uuid
+  handoverId       String        @unique @db.Uuid
+  projectManagerId String?       @db.Uuid
+  status           ProjectStatus @default(HANDED_OVER)
+  startedAt        DateTime?     @db.Timestamptz(3)
+  closedAt         DateTime?     @db.Timestamptz(3)
+  lead             Lead          @relation(fields: [leadId], references: [id])
+  purchaseOrder    PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  handover         Handover      @relation(fields: [handoverId], references: [id])
+  projectManager   User?         @relation("ProjectManager", fields: [projectManagerId], references: [id])
+  createdAt        DateTime      @default(now()) @db.Timestamptz(3)
+  createdById      String?       @db.Uuid
+  updatedAt        DateTime      @updatedAt @db.Timestamptz(3)
+  updatedById      String?       @db.Uuid
+  version          Int           @default(1)
+  archivedAt       DateTime?     @db.Timestamptz(3)
+  @@map("projects")
+}
+
+model Notification {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  type        String   @db.VarChar(80)
+  entityType  String?  @db.VarChar(48)
+  entityId    String?  @db.Uuid
+  channel     String   @default("in_app") @db.VarChar(24)
+  payload     Json?
+  readAt      DateTime? @db.Timestamptz(3)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?  @db.Uuid
+  version     Int      @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorId     String?  @db.Uuid
+  action      String   @db.VarChar(80)
+  entityType  String   @db.VarChar(48)
+  entityId    String?  @db.Uuid
+  diff        Json?
+  requestId   String?  @db.VarChar(120)
+  ipAddress   String?  @db.VarChar(64)
+  actor       User?    @relation(fields: [actorId], references: [id])
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?  @db.Uuid
+  version     Int      @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}
+
+model Setting {
+  id            String   @id @default(uuid()) @db.Uuid
+  key           String   @db.VarChar(100)
+  value         Json
+  effectiveFrom DateTime @db.Timestamptz(3)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  createdById   String?  @db.Uuid
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+  updatedById   String?  @db.Uuid
+  version       Int      @default(1)
+  archivedAt    DateTime? @db.Timestamptz(3)
+  @@unique([key, effectiveFrom])
+  @@index([key, effectiveFrom])
+  @@map("settings")
+}
+
+model SavedView {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  entityType    String   @db.VarChar(48)
+  name          String   @db.VarChar(120)
+  configuration Json
+  isDefault     Boolean  @default(false)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  createdById   String?  @db.Uuid
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+  updatedById   String?  @db.Uuid
+  version       Int      @default(1)
+  archivedAt    DateTime? @db.Timestamptz(3)
+  @@unique([userId, entityType, name])
+  @@map("saved_views")
+}
+
+model ImportRun {
+  id             String          @id @default(uuid()) @db.Uuid
+  source         String          @db.VarChar(80)
+  status         ImportRunStatus @default(DRY_RUN)
+  counts         Json?
+  startedAt      DateTime        @default(now()) @db.Timestamptz(3)
+  completedAt    DateTime?       @db.Timestamptz(3)
+  rollbackAt     DateTime?       @db.Timestamptz(3)
+  createdById    String?         @db.Uuid
+  idempotencyKey String?         @unique @db.VarChar(160)
+  createdBy      User?           @relation(fields: [createdById], references: [id])
+  issues         ImportIssue[]
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+  updatedById    String?         @db.Uuid
+  version        Int             @default(1)
+  archivedAt     DateTime?       @db.Timestamptz(3)
+  @@index([status, startedAt])
+  @@map("import_runs")
+}
+
+model ImportIssue {
+  id           String              @id @default(uuid()) @db.Uuid
+  importRunId  String              @db.Uuid
+  sourceRowRef String?             @db.VarChar(160)
+  severity     ImportIssueSeverity
+  code         String              @db.VarChar(80)
+  message      String
+  sourceData   Json?
+  resolvedAt   DateTime?           @db.Timestamptz(3)
+  importRun    ImportRun           @relation(fields: [importRunId], references: [id], onDelete: Cascade)
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+  createdById  String?             @db.Uuid
+  updatedAt    DateTime            @updatedAt @db.Timestamptz(3)
+  updatedById  String?             @db.Uuid
+  version      Int                 @default(1)
+  archivedAt   DateTime?           @db.Timestamptz(3)
+  @@index([importRunId, severity])
+  @@map("import_issues")
+}
+
+model IdempotencyRecord {
+  id          String   @id @default(uuid()) @db.Uuid
+  scope       String   @db.VarChar(100)
+  key         String   @db.VarChar(160)
+  status      String   @db.VarChar(24)
+  response    Json?
+  expiresAt   DateTime @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+  createdBy   User?    @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?  @db.Uuid
+  version     Int      @default(1)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  @@unique([scope, key])
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}
