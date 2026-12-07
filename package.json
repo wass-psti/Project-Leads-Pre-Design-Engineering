@@ -20,7 +20,7 @@
     "db:migrate:status": "pnpm --filter @plpde/database db:migrate:status",
     "db:seed": "pnpm --filter @plpde/database db:seed",
     "db:check": "pnpm --filter @plpde/database db:check",
-    "api:openapi": "pnpm --filter @plpde/api openapi:generate",
+    "api:openapi": "pnpm --filter @plpde/contracts build && pnpm --filter @plpde/database build && pnpm --filter @plpde/domain build && pnpm --filter @plpde/api openapi:generate",
     "check:inference-only": "node scripts/check-inference-only.mjs"
   },
   "devDependencies": {
