@@ -126,13 +126,15 @@ describe.skipIf(!enabled)("CP-PL-PDE-01F issuance and scheduled acceptance",()=>
   const orig=await db.prisma.quote.findUniqueOrThrow({where:{id:String(first.id)}});
   const initial=await send(b);
   const added=await send(b+"/lines","POST",{version:initial.version,description:"Foreign currency PLC",quantity:"2",unit:"pc",buyingPrice:"150",buyingCurrencyCode:"PHP"},201);
-  const foreign=await send(b+"/currency","PATCH",{version:added.version,currencyCode:"SAR"});
+  // Disposable, unseeded currency: never share the SAR missing-FX fixture with BOQ/RFQ tests.
+  await db.prisma.currency.create({data:{code:"CAD",name:"Canadian dollar (quotation CI fixture)",minorUnit:2}});
+  const foreign=await send(b+"/currency","PATCH",{version:added.version,currencyCode:"CAD"});
   const unavailable=await send(q+"/preview","POST",{...draft,leadVersion:foreign.version},201);
-  expect(unavailable.ready).toBe(false);expect(unavailable.blockers).toContain("Configure a tax rule for SAR.");expect(unavailable.blockers).toContain("1 BOQ line(s) need an effective FX rate.");
-  const source="Quote isolated SAR fixture";
+  expect(unavailable.ready).toBe(false);expect(unavailable.blockers).toContain("Configure a tax rule for CAD.");expect(unavailable.blockers).toContain("1 BOQ line(s) need an effective FX rate.");
+  const source="Quote isolated CAD fixture";
   try{
-   await send(q+"/tax-rules","POST",{currencyCode:"SAR",clientId,name:"Explicit zero tax",ratePct:"0",effectiveFrom:"2026-01-01"},201);
-   await send(b+"/fx","POST",{fromCurrencyCode:"SAR",toCurrencyCode:"PHP",rate:"15",effectiveDate:"2026-11-07",source},201);
+   await send(q+"/tax-rules","POST",{currencyCode:"CAD",clientId,name:"Explicit zero tax",ratePct:"0",effectiveFrom:"2026-01-01"},201);
+   await send(b+"/fx","POST",{fromCurrencyCode:"CAD",toCurrencyCode:"PHP",rate:"15",effectiveDate:"2026-11-07",source},201);
    await send(q+"/policy","POST",{approvalThreshold:"300",followUpDays:[],marginFloorPct:"30"},201);
    const read=()=>send(q);
    async function change(row:Data,name:string,extra:Data={},status=201){return send(q+"/"+row.id+"/"+name,"POST",{version:row.version,leadVersion:(await read()).leadVersion,...extra},status);}
@@ -140,7 +142,7 @@ describe.skipIf(!enabled)("CP-PL-PDE-01F issuance and scheduled acceptance",()=>
    let row=record((await send(q,"POST",{...draft,leadVersion:(await read()).leadVersion},201)).quote);
    await change(row,"send",{contactId},409);
    row=record((await change(row,"request-approval")).quote);row=record((await change(row,"approve")).quote);
-   await send(b+"/fx","POST",{fromCurrencyCode:"SAR",toCurrencyCode:"PHP",rate:"20",effectiveDate:"2026-12-01",source},201);
+   await send(b+"/fx","POST",{fromCurrencyCode:"CAD",toCurrencyCode:"PHP",rate:"20",effectiveDate:"2026-12-01",source},201);
    await send(q+"/"+row.id+"/document/pdf","GET",undefined,409);
    await change(row,"send",{contactId},409);
    row=record((await send(q+"/"+row.id,"PATCH",{...draft,leadVersion:(await read()).leadVersion,version:row.version})).quote);
@@ -148,14 +150,15 @@ describe.skipIf(!enabled)("CP-PL-PDE-01F issuance and scheduled acceptance",()=>
    await change(row,"send",{contactId},409);
    row=record((await change(row,"request-approval")).quote);row=record((await change(row,"approve")).quote);
    row=record((await change(row,"send",{contactId})).quote);expect(row.status).toBe("SENT");
-   expect((await db.prisma.quote.findUniqueOrThrow({where:{id:String(row.id)}})).fxSnapshot).toMatchObject({baseCurrencyCode:"PHP",quoteCurrencyCode:"SAR"});
+   expect((await db.prisma.quote.findUniqueOrThrow({where:{id:String(row.id)}})).fxSnapshot).toMatchObject({baseCurrencyCode:"PHP",quoteCurrencyCode:"CAD"});
    row=record((await change(row,"decision",{status:"REJECTED",note:"Customer declined"})).quote);expect(row.status).toBe("REJECTED");
    expect(await db.prisma.quoteFollowUp.count({where:{quoteId:String(row.id)}})).toBe(0);
    expect((await db.prisma.quote.findUniqueOrThrow({where:{id:String(first.id)}})).fxSnapshot).toEqual(orig.fxSnapshot);
    expect(await file(first.id,"pdf")).toEqual(issuedPdf);
   }finally{
-   // Retire only these disposable test rates so existing missing-FX acceptance stays independent.
-   await db.prisma.fxRate.updateMany({where:{source,fromCurrencyCode:"SAR",toCurrencyCode:"PHP"},data:{archivedAt:new Date()}});
+   // Retire the isolated fixture rates while retaining historical quote references.
+   await db.prisma.fxRate.updateMany({where:{source,fromCurrencyCode:"CAD",toCurrencyCode:"PHP"},data:{archivedAt:new Date()}});
+   await db.prisma.currency.update({where:{code:"CAD"},data:{isActive:false,archivedAt:new Date()}});
    await send(q+"/policy","POST",{approvalThreshold:null,followUpDays:[3,7,14],marginFloorPct:"20"},201);
   }
  },90000);
