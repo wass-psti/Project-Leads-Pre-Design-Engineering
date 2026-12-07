@@ -125,8 +125,8 @@ describe.skipIf(!enabled)("CP-PL-PDE-01G collaboration foundation",()=>{
   const pastVisit=await db.prisma.siteVisit.create({data:{leadId,scheduledAt:new Date("2020-01-02T02:00:00Z"),status:"PLANNED"}});
   const pastTender=record(await send("/leads/"+leadId+"/tenders","POST",{status:"PREPARING",deadline:"2020-01-03T10:00:00+08:00"},201));
   const risk=await db.prisma.engineeringRegisterItem.create({data:{leadId,kind:"RISK",title:"Due risk fixture",ownerId:member,dueDate:new Date("2020-01-04T00:00:00Z")}});
-  const supplier=await db.prisma.supplier.create({data:{name:"Due RFQ "+crypto.randomUUID()}});
-  const rfq=await db.prisma.rfq.create({data:{leadId,supplierId:supplier.id,rfqNo:"DUE-"+crypto.randomUUID(),status:"SENT",sentById:member,replyDueDate:new Date("2020-01-04"),sentAt:new Date("2020-01-01")}});
+  const supplier=record(await send("/suppliers","POST",{name:"Due RFQ "+crypto.randomUUID(),brands:[]},201));
+  const rfq=await db.prisma.rfq.create({data:{leadId,supplierId:String(supplier.id),rfqNo:"DUE-"+crypto.randomUUID(),status:"SENT",sentById:member,replyDueDate:new Date("2020-01-04"),sentAt:new Date("2020-01-01")}});
   const deliverable=await db.prisma.designDeliverable.create({data:{leadId,title:"Due design fixture",kind:"Drawing",dueDate:new Date("2020-01-04")}});
   await db.prisma.lead.update({where:{id:leadId},data:{dueDate:new Date("2020-01-04")}});
   const quote=await db.prisma.quote.create({data:{leadId,quoteNo:"DUE-"+crypto.randomUUID(),status:"SENT",currencyCode:"PHP",markupPctSnapshot:"35",fxSnapshot:{},taxRuleSnapshot:{},taxRateSnapshot:"12",sentAt:new Date("2020-01-01"),sentById:member,validityDate:new Date("2099-01-01")}});
