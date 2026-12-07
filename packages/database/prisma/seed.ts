@@ -311,6 +311,18 @@ async function seed() {
       await tx.currency.createMany({ data: currencies.map((currency) => ({ ...currency })), skipDuplicates: true });
       await tx.stageDefinition.createMany({ data: stages.map((stage) => ({ ...stage })), skipDuplicates: true });
       await tx.leadTypeDefinition.createMany({ data: leadTypes, skipDuplicates: true });
+      // FR-N4: preserve existing customized definitions on repeated seeding.
+      await tx.checklistItemDef.createMany({
+        data: [
+          { key: "scope_boq_approved", label: "Scope and BOQ approved", sortOrder: 10 },
+          { key: "po_checked", label: "PO checked against the quote", sortOrder: 20 },
+          { key: "documents_transferred", label: "Documents transferred", sortOrder: 30 },
+          { key: "procurement_list_issued", label: "Procurement list issued", sortOrder: 40, autoCheckRule: "procurement_list_generated" },
+          { key: "kickoff_scheduled", label: "Kick-off scheduled", sortOrder: 50 },
+          { key: "client_informed", label: "Client informed", sortOrder: 60 }
+        ],
+        skipDuplicates: true
+      });
       await tx.disciplineTemplate.createMany({ data: disciplineTemplates, skipDuplicates: true });
       await tx.lostReason.createMany({ data: lostReasons, skipDuplicates: true });
       await tx.leadSourceDefinition.createMany({
