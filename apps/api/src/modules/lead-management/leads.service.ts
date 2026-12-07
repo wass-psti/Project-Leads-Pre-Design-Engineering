@@ -453,8 +453,20 @@ export class LeadsService {
   async update(id: string, input: UpdateLeadDto, actorId?: string) {
     return this.database.prisma.$transaction(async (tx) => {
       const actor = await resolveActor(tx, actorId);
-      const before = await tx.lead.findFirst({ where: { id, archivedAt: null } });
+      const before = await tx.lead.findFirst({
+        where: { id, archivedAt: null },
+        include: {
+          source: { select: { key: true } },
+          assignees: { where: { archivedAt: null }, select: { userId: true } }
+        }
+      });
       if (!before) throw new NotFoundException("Lead not found.");
+      if (before.version !== input.version) {
+        throw new ConflictException({
+          message: "Someone else changed this lead. Review the current record, then save again.",
+          currentVersion: before.version
+        });
+      }
       const effectiveTimelineStart = input.timelineStart !== undefined
         ? input.timelineStart
         : before.timelineStart?.toISOString().slice(0, 10) ?? null;
@@ -497,9 +509,15 @@ export class LeadsService {
         ? await tx.leadTypeDefinition.findUnique({ where: { id: before.typeId } })
         : null);
       if (effectiveType) {
+        // Transformed PATCH DTOs may contain undefined properties for omitted fields.
+        // Only supplied values replace persisted values; explicit null still clears a field.
+        const suppliedFields = Object.fromEntries(
+          Object.entries(input).filter(([, value]) => value !== undefined)
+        );
         const missingFields = missingRequiredFields(effectiveType.requiredFields, {
           ...before,
-          ...input,
+          ...suppliedFields,
+          sourceKey: source?.key ?? before.source?.key,
           clientId,
           contactId: effectiveContactId,
           siteId: effectiveSiteId,
