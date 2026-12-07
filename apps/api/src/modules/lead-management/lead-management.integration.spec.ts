@@ -571,7 +571,9 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect(Number(record(blockedBulkStage.body).failedCount)).toBe(2);
 
     // A partial PATCH must validate the effective persisted record, not just the DTO.
-    const partialLead = record(afterBulkStage[0].body);
+    const [firstPartialLead] = afterBulkStage;
+    if (!firstPartialLead) throw new Error("Expected a lead from the bulk stage response.");
+    const partialLead = record(firstPartialLead.body);
     const partialId = String(partialLead.id);
     const partialVersion = Number(partialLead.version);
     const clearedRequiredField = await send(baseUrl, `/leads/${partialId}`, "PATCH", {
