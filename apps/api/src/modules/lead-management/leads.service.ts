@@ -474,11 +474,13 @@ export class LeadsService {
         if (!client) throw new BadRequestException("Select an existing active client.");
       }
       if (effectiveContactId) {
-        const contact = await tx.contact.findFirst({ where: { id: effectiveContactId ?? undefined, clientId, archivedAt: null } });
+        if (!clientId) throw new BadRequestException("Select a client before choosing a contact.");
+        const contact = await tx.contact.findFirst({ where: { id: effectiveContactId, clientId, archivedAt: null } });
         if (!contact) throw new BadRequestException("Select a contact belonging to the chosen client.");
       }
       if (effectiveSiteId) {
-        const site = await tx.site.findFirst({ where: { id: effectiveSiteId ?? undefined, clientId, archivedAt: null } });
+        if (!clientId) throw new BadRequestException("Select a client before choosing a site.");
+        const site = await tx.site.findFirst({ where: { id: effectiveSiteId, clientId, archivedAt: null } });
         if (!site) throw new BadRequestException("Select a site belonging to the chosen client.");
       }
 
