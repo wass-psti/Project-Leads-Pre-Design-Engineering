@@ -20,7 +20,7 @@ jobs:
     outputs:
       needs_bootstrap: ${{ steps.state.outputs.needs_bootstrap }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: state
         shell: bash
         run: |
@@ -43,14 +43,10 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/plpde?schema=public
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v2
         with:
-          node-version-file: .nvmrc
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12.26.0
-          run_install: false
+          install: false
       - name: Install workspace dependencies
         run: pnpm install --no-frozen-lockfile
       - name: Validate schema and generate Prisma client
@@ -113,16 +109,12 @@ jobs:
       NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.bootstrap.outputs.commit_sha || github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: pnpm/setup@v2
         with:
-          node-version-file: .nvmrc
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12.26.0
-          run_install: false
+          install: false
       - name: Install locked workspace dependencies
         run: pnpm install --frozen-lockfile
       - name: Validate and generate database client
