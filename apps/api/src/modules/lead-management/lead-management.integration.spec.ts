@@ -252,6 +252,12 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect(duplicate.status).toBe(201);
     expect((record(duplicate.body).duplicates as unknown[]).length).toBeGreaterThan(0);
 
+    const invalidTimeline = await send(baseUrl, `/leads/${leadId}`, "PATCH", {
+      version: 1,
+      timelineStart: "2027-03-01"
+    }, actorId);
+    expect(invalidTimeline.status).toBe(400);
+
     const updated = await send(baseUrl, `/leads/${leadId}`, "PATCH", {
       version: 1,
       designObjectives: "Confirm the dosing control system upgrade and operating requirements.",

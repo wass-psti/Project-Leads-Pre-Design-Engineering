@@ -445,21 +445,30 @@ export class LeadsService {
       const actor = await resolveActor(tx, actorId);
       const before = await tx.lead.findFirst({ where: { id, archivedAt: null } });
       if (!before) throw new NotFoundException("Lead not found.");
-      if (input.timelineStart && input.timelineEnd && input.timelineStart > input.timelineEnd) {
+      const effectiveTimelineStart = input.timelineStart !== undefined
+        ? input.timelineStart
+        : before.timelineStart?.toISOString().slice(0, 10) ?? null;
+      const effectiveTimelineEnd = input.timelineEnd !== undefined
+        ? input.timelineEnd
+        : before.timelineEnd?.toISOString().slice(0, 10) ?? null;
+      if (effectiveTimelineStart && effectiveTimelineEnd && effectiveTimelineStart > effectiveTimelineEnd) {
         throw new BadRequestException("Timeline end must be on or after timeline start.");
       }
 
-      const clientId = input.clientId ?? before.clientId;
+      const clientChanged = input.clientId !== undefined && input.clientId !== before.clientId;
+      const clientId = input.clientId !== undefined ? input.clientId : before.clientId;
+      const effectiveContactId = input.contactId !== undefined ? input.contactId : clientChanged ? null : before.contactId;
+      const effectiveSiteId = input.siteId !== undefined ? input.siteId : clientChanged ? null : before.siteId;
       if (clientId) {
         const client = await tx.client.findFirst({ where: { id: clientId, archivedAt: null } });
         if (!client) throw new BadRequestException("Select an existing active client.");
       }
-      if (input.contactId) {
-        const contact = await tx.contact.findFirst({ where: { id: input.contactId, clientId, archivedAt: null } });
+      if (effectiveContactId) {
+        const contact = await tx.contact.findFirst({ where: { id: effectiveContactId, clientId, archivedAt: null } });
         if (!contact) throw new BadRequestException("Select a contact belonging to the chosen client.");
       }
-      if (input.siteId) {
-        const site = await tx.site.findFirst({ where: { id: input.siteId, clientId, archivedAt: null } });
+      if (effectiveSiteId) {
+        const site = await tx.site.findFirst({ where: { id: effectiveSiteId, clientId, archivedAt: null } });
         if (!site) throw new BadRequestException("Select a site belonging to the chosen client.");
       }
 
@@ -479,6 +488,11 @@ export class LeadsService {
         const missingFields = missingRequiredFields(effectiveType.requiredFields, {
           ...before,
           ...input,
+          clientId,
+          contactId: effectiveContactId,
+          siteId: effectiveSiteId,
+          timelineStart: effectiveTimelineStart,
+          timelineEnd: effectiveTimelineEnd,
           typeKey: effectiveType.key
         });
         if (missingFields.length) {
@@ -496,8 +510,8 @@ export class LeadsService {
           ...(input.clientId !== undefined ? { clientId: input.clientId } : {}),
           ...(input.typeKey !== undefined ? { typeId: type?.id } : {}),
           ...(input.sourceKey !== undefined ? { sourceId: source?.id } : {}),
-          ...(input.contactId !== undefined ? { contactId: input.contactId } : {}),
-          ...(input.siteId !== undefined ? { siteId: input.siteId } : {}),
+          ...(input.contactId !== undefined || clientChanged ? { contactId: effectiveContactId } : {}),
+          ...(input.siteId !== undefined || clientChanged ? { siteId: effectiveSiteId } : {}),
           ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
           ...(input.designObjectives !== undefined ? { designObjectives: input.designObjectives?.trim() || null } : {}),
           ...(input.dueDate !== undefined ? { dueDate: dateOrNull(input.dueDate) } : {}),
