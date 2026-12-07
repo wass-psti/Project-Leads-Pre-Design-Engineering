@@ -27,10 +27,7 @@ describe.skipIf(!integrationEnabled)("PostgreSQL foundation", () => {
         select: { key: true, label: true, requiresStuckReason: true, requiresLostReason: true },
         orderBy: { sortOrder: "asc" }
       }),
-      db.leadTypeDefinition.findMany({
-        select: { key: true, requiredFields: true, defaultChecklist: true },
-        orderBy: { sortOrder: "asc" }
-      }),
+      db.leadTypeDefinition.findMany({ orderBy: { sortOrder: "asc" } }),
       db.currency.findMany({ select: { id: true, code: true, isBase: true, minorUnit: true }, orderBy: { code: "asc" } }),
       db.lostReason.findMany({ select: { key: true }, orderBy: { key: "asc" } })
     ]);
@@ -44,7 +41,24 @@ describe.skipIf(!integrationEnabled)("PostgreSQL foundation", () => {
     expect(leadTypes.map((type) => type.key)).toEqual([
       "project", "quotation_request", "technical_support", "service", "site_visit", "pre_bid", "telemarketing"
     ]);
-    expect(leadTypes.every((type) => type.requiredFields.length > 0 && Array.isArray(type.defaultChecklist))).toBe(true);
+    const rawLeadTypes = await db.$queryRaw<Array<{ key: string; requiredFields: string[]; defaultChecklist: unknown }>>`
+      SELECT "key", "requiredFields", "defaultChecklist"
+      FROM "lead_type_definitions"
+      ORDER BY "sortOrder" ASC
+    `;
+    console.log("Lead type data diagnostic:", JSON.stringify({
+      prisma: leadTypes.map((type) => ({
+        key: type.key,
+        requiredFields: type.requiredFields,
+        defaultChecklist: type.defaultChecklist
+      })),
+      raw: rawLeadTypes
+    }));
+    expect(leadTypes.every((type) =>
+      Array.isArray(type.requiredFields) &&
+      type.requiredFields.length > 0 &&
+      Array.isArray(type.defaultChecklist)
+    )).toBe(true);
     expect(lostReasons.map((reason) => reason.key)).toEqual(["cancelled", "competitor", "no-response", "other", "price", "scope", "timing"]);
     expect(currencies.map((currency) => currency.code)).toEqual(["EUR", "PHP", "SAR", "SGD", "USD"]);
     expect(currencies.every((currency) => /^[0-9a-f-]{36}$/i.test(currency.id))).toBe(true);
