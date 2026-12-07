@@ -47,8 +47,8 @@ export function HandoverWorkspace({leadId,onChanged}:{leadId:string;onChanged:(v
     finally{if(current===generation.current)setPendingCheck(null);}
   }
   async function downloadProcurement(format:"pdf"|"xlsx"){
-    setError("");
-    try{const file=await apiFetch<{url:string;filename:string}>(endpoint+"/procurement/"+format);const link=document.createElement("a");link.href=file.url;link.download=file.filename;link.rel="noreferrer";link.click();}
+    setError("");const current=generation.current;
+    try{const file=await apiFetch<{url:string;filename:string}>(endpoint+"/procurement/"+format);if(current!==generation.current)return;const link=document.createElement("a");link.href=file.url;link.download=file.filename;link.rel="noreferrer";link.click();}
     catch(reason){setError(reason instanceof Error?reason.message:"Procurement download failed.");}
   }
   async function refreshDocuments(){

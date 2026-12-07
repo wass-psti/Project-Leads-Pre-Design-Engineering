@@ -1,8 +1,12 @@
-import { ValidationPipe } from "@nestjs/common";
+import { ValidationPipe,ServiceUnavailableException } from "@nestjs/common";
 import type { INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import { afterAll,beforeAll,describe,expect,it } from "vitest";
+import { afterAll,beforeAll,describe,expect,it,vi } from "vitest";
 import { createHash } from "node:crypto";
+import { unzipSync,strFromU8 } from "fflate";
+import { PhotoScanner } from "../engineering/photo-scanner.js";
+import { SitePhotoStorage } from "../engineering/site-photo-storage.js";
+import { extractDocumentText } from "../collaboration/document-text.js";
 import { AppModule } from "../../app.module.js";
 import { DatabaseService } from "../../database/database.module.js";
 
@@ -117,4 +121,124 @@ describe.skipIf(!enabled)("CP-PL-PDE-01H.1 purchase order and handover",()=>{
       expect(await send(endpoint)).toEqual(after);
     }
   });
+  const procurementEndpoint=()=>"/leads/"+otherLead+"/handover";
+  const procurementBoq=()=>"/leads/"+otherLead+"/boq";
+  const procurementInput={description:"Procurement PLC",modelPartNo:"P-ACCEPT",quantity:"2",unit:"pc",note:"=1+2 <context>",buyingPrice:"200",buyingCurrencyCode:"PHP"};
+  let procurementLineId="",procurementAttachmentId="",sales="";
+  async function checkItem(workspace:Data,key:string){
+    const item=rows(workspace.checklist).find(row=>row.key===key)!;
+    return send(procurementEndpoint()+"/checklist/"+item.id,"PATCH",{leadVersion:workspace.leadVersion,isComplete:true});
+  }
+  function generationInput(workspace:Data,confirmed=true){return {leadVersion:workspace.leadVersion,confirmCurrentSuppliers:confirmed};}
+
+  it("reconciles procurement with accepted quote and requires approved scope, reviewed PO and supplier confirmation",async()=>{
+    let workspace=await send(procurementEndpoint());
+    await send(procurementBoq()+"/lines","POST",{version:workspace.leadVersion,...procurementInput},201);
+    const boq=await db.prisma.boqLine.findFirstOrThrow({where:{leadId:otherLead,archivedAt:null},include:{unit:true}});
+    procurementLineId=boq.id;
+    const supplier=await db.prisma.supplier.create({data:{name:"Procurement verified supplier",normalizedName:"procurement-verified-"+crypto.randomUUID()}});
+    await db.prisma.boqLine.update({where:{id:boq.id},data:{supplierId:supplier.id}});
+    // Disposable fixture uses the same stored snapshot shape as the real issue path.
+    await db.prisma.quote.update({where:{id:otherQuote},data:{subtotal:"540",grandTotal:"540",costTotal:"400",
+      customerSnapshot:{schemaVersion:1,currencyCode:"PHP",minorUnit:2,lines:[{boqLineId:boq.id,position:boq.position,description:boq.description,partNo:boq.modelPartNo,quantity:"2",unit:boq.unit.code,note:null}]},
+      lines:{create:{boqLineId:boq.id,description:boq.description,quantity:"2",unit:boq.unit.code,note:boq.note,unitCost:"200",unitPrice:"270",lineTotal:"540"}}}});
+    workspace=await send(procurementEndpoint());
+    await send("/leads/"+otherLead+"/stage","POST",{version:workspace.leadVersion,stageKey:"po_received"},201);
+    workspace=await send(procurementEndpoint());
+    procurementAttachmentId=String(rows(workspace.attachments)[0]?.id??"");
+    workspace=await send(procurementEndpoint()+"/purchase-orders","POST",{leadVersion:workspace.leadVersion,quoteId:otherQuote,poNo:"PO-PROCUREMENT-01",poDate:"2026-12-07",amount:"540",currencyCode:"PHP",attachmentId:procurementAttachmentId},201);
+    const preview=record(record(workspace.procurement).preview);
+    expect(rows(preview.rows)[0]).toMatchObject({partNo:"P-ACCEPT",note:procurementInput.note,supplier:"Procurement verified supplier",budgetUnitCost:"200.0000",budgetCost:"400.00"});
+    expect(record(workspace.procurement).canGenerate).toBe(false);
+    await send(procurementEndpoint()+"/procurement","POST",generationInput(workspace),400);
+    expect(await send(procurementEndpoint())).toEqual(workspace);
+    workspace=await checkItem(workspace,"scope_boq_approved");
+    workspace=await checkItem(workspace,"po_checked");
+    expect(record(workspace.procurement).canGenerate).toBe(true);
+    await send(procurementEndpoint()+"/procurement","POST",generationInput(workspace,false),400);
+    await send(procurementEndpoint()+"/procurement","POST",generationInput(workspace),403,manager);
+    expect(await send(procurementEndpoint())).toEqual(workspace);
+    const ordinary=record(record((await send(procurementEndpoint(),"GET",undefined,200,manager)).procurement).preview);
+    expect(ordinary).not.toHaveProperty("budgetTotal");expect(rows(ordinary.rows)[0]).not.toHaveProperty("budgetCost");
+    sales=String((await send("/users","POST",{name:"Procurement Sales",email:"procurement-sales-"+crypto.randomUUID()+"@example.test",roleKey:"sales_estimator"},201)).id);
+    expect(record(record((await send(procurementEndpoint(),"GET",undefined,200,sales)).procurement).preview).budgetTotal).toBe("400.00");
+  },30000);
+
+  it("rolls back generation and deletes uncommitted object when the second scan fails",async()=>{
+    const before=await send(procurementEndpoint());
+    const scanner=app.get(PhotoScanner),storage=app.get(SitePhotoStorage);
+    const original=scanner.scan.bind(scanner);
+    let scans=0;
+    const failure=vi.spyOn(scanner,"scan").mockImplementation(async bytes=>{scans++;if(scans===2)throw new ServiceUnavailableException("Injected disposable scanner failure.");await original(bytes);});
+    const uploads=vi.spyOn(storage,"put");
+    let key="";
+    try{
+      await send(procurementEndpoint()+"/procurement","POST",generationInput(before),503);
+      expect(scans).toBe(2);expect(uploads).toHaveBeenCalledTimes(1);
+      key=uploads.mock.calls[0]![0];
+    }finally{failure.mockRestore();uploads.mockRestore();}
+    expect(await db.prisma.storedFile.count({where:{storageKey:key}})).toBe(0);
+    expect((await fetch(storage.downloadUrl(key,"rollback.pdf"))).ok).toBe(false);
+    expect(await send(procurementEndpoint())).toEqual(before);
+    expect(await db.prisma.auditLog.count({where:{entityId:String(record(before.handover).id),action:"handover.procurement.generated"}})).toBe(0);
+  },90000);
+
+  it("issues one complete procurement set under concurrent requests, verifies actual files and financial projection",async()=>{
+    const before=await send(procurementEndpoint());
+    const competing=await Promise.all([request(procurementEndpoint()+"/procurement","POST",generationInput(before)),request(procurementEndpoint()+"/procurement","POST",generationInput(before))]);
+    expect(competing.map(row=>row.status).sort()).toEqual([201,409]);
+    const after=await send(procurementEndpoint());
+    expect(record(after.procurement).generation).toMatchObject({generatedBy:"Handover admin"});
+    expect(rows(after.checklist).find(row=>row.key==="procurement_list_issued")).toMatchObject({isComplete:true,completedBy:{id:admin}});
+    expect(rows(record(after.procurement).documents)).toHaveLength(2);
+    const handoverId=String(record(after.handover).id);
+    const attachments=await db.prisma.attachment.findMany({where:{ownerId:handoverId,ownerType:{in:["procurement_public","procurement_commercial"]}},include:{file:true}});
+    expect(attachments).toHaveLength(4);
+    expect(attachments.every(row=>row.file.status==="READY"&&row.file.scannedAt&&row.file.checksum)).toBe(true);
+    const log=await db.prisma.auditLog.findFirstOrThrow({where:{entityId:handoverId,action:"handover.procurement.generated"}});
+    expect(log.actorId).toBe(admin);
+    expect(record(log.diff)).toMatchObject({quoteId:otherQuote,currentSuppliersConfirmed:true,model:{rows:[{sourceId:procurementLineId}]}});
+    expect(String(record(log.diff).sourceHash)).toMatch(/^[0-9a-f]{64}$/);
+    expect(rows(record(log.diff).files)).toHaveLength(4);
+    for(const actor of [admin,sales,manager]){
+      for(const format of ["pdf","xlsx"]){
+        const file=await send(procurementEndpoint()+"/procurement/"+format,"GET",undefined,200,actor);
+        const response=await fetch(String(file.url));expect(response.ok).toBe(true);
+        const bytes=Buffer.from(await response.arrayBuffer());
+        expect(createHash("sha256").update(bytes).digest("hex")).toBe(file.checksum);
+        const content=format==="pdf"?await extractDocumentText(bytes,String(file.mimeType)):strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]!);
+        expect(content).toContain("P-ACCEPT");expect(content).toContain("Procurement verified supplier");
+        if(actor===manager){expect(content).not.toContain("400.00");expect(content).not.toContain("Budget cost");expect(String(file.filename)).not.toContain("-budget");}
+        else{expect(content).toContain("400.00");expect(String(file.filename)).toContain("-budget");}
+      }
+    }
+    const restricted=attachments.find(row=>row.ownerType==="procurement_commercial")!;
+    await send("/collaboration/documents/lead/"+otherLead+"/"+restricted.id+"/download","GET",undefined,404,manager);
+    await send(procurementEndpoint()+"/procurement","POST",generationInput(after),409);
+    expect(await send(procurementEndpoint())).toEqual(after);
+  },120000);
+
+  it("invalidates generated evidence on BOQ change and PO edit while retaining historical files",async()=>{
+    let workspace=await send(procurementEndpoint());
+    const handoverId=String(record(workspace.handover).id);
+    let line=await db.prisma.boqLine.findUniqueOrThrow({where:{id:procurementLineId}});
+    await send(procurementBoq()+"/lines/"+line.id,"PATCH",{version:workspace.leadVersion,lineVersion:line.version,...procurementInput,note:"Revised scope"});
+    workspace=await send(procurementEndpoint());
+    expect(record(workspace.procurement).generation).toBeNull();
+    expect(record(workspace.procurement).preview).toBeNull();
+    expect(rows(workspace.checklist).find(row=>row.key==="scope_boq_approved")?.isComplete).toBe(false);
+    expect(rows(workspace.checklist).find(row=>row.key==="procurement_list_issued")?.isComplete).toBe(false);
+    await send(procurementEndpoint()+"/procurement/pdf","GET",undefined,404);
+    line=await db.prisma.boqLine.findUniqueOrThrow({where:{id:procurementLineId}});
+    await send(procurementBoq()+"/lines/"+line.id,"PATCH",{version:workspace.leadVersion,lineVersion:line.version,...procurementInput});
+    workspace=await checkItem(await send(procurementEndpoint()),"scope_boq_approved");
+    workspace=await send(procurementEndpoint()+"/procurement","POST",generationInput(workspace),201);
+    const order=rows(workspace.orders)[0]!;
+    workspace=await send(procurementEndpoint()+"/purchase-orders/"+order.id,"PATCH",{leadVersion:workspace.leadVersion,version:order.version,quoteId:otherQuote,poNo:"PO-PROCUREMENT-02",poDate:"2026-12-07",amount:"540",currencyCode:"PHP",attachmentId:procurementAttachmentId});
+    expect(record(workspace.procurement).generation).toBeNull();
+    expect(rows(workspace.checklist).find(row=>row.key==="procurement_list_issued")?.isComplete).toBe(false);
+    await send(procurementEndpoint()+"/procurement/xlsx","GET",undefined,404,manager);
+    expect(await db.prisma.attachment.count({where:{ownerId:handoverId,ownerType:{in:["procurement_public","procurement_commercial"]}}})).toBe(8);
+    expect(await db.prisma.handover.findUnique({where:{leadId:otherLead},select:{procurementListGeneratedAt:true}})).toEqual({procurementListGeneratedAt:null});
+  },120000);
 });

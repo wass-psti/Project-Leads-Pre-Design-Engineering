@@ -121,6 +121,7 @@ export class HandoverService {
         orderId=(await tx.purchaseOrder.create({data:{...fields,leadId,createdById:actor}})).id;
       }
       const handover=await this.ensureHandover(tx,leadId,actor);
+      await invalidateProcurement(tx,leadId,actor,"purchase order saved");
       await tx.handoverChecklistItem.updateMany({where:{handoverId:handover.id,definition:{key:{in:["po_checked","documents_transferred","procurement_list_issued"]}},isComplete:true},data:{isComplete:false,completedById:null,completedAt:null,version:{increment:1},updatedById:actor}});
       await tx.handover.update({where:{id:handover.id},data:{procurementListGeneratedAt:null,updatedById:actor,version:{increment:1}}});
       await writeAudit(tx,{actorId:actor,action:id?"handover.po.updated":"handover.po.created",entityType:"purchase_order",entityId:orderId,diff:{leadId,quoteId:quote.id,poNo,amount:variance.amount,currencyCode:currency.code,convertedAmount:variance.convertedAmount,variance:variance.variance,receivedFileId,note:variance.note}});
