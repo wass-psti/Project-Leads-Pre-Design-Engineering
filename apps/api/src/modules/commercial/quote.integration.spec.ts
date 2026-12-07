@@ -31,7 +31,7 @@ describe.skipIf(!enabled)("CP-PL-PDE-01F quotation draft foundation",()=>{
    return send(path+"/lines","POST",{version:workspace.version,description,modelPartNo:"Q-001",quantity:"2",unit:"pcs",note:" x ",...(price===undefined?{}:{buyingPrice:price,buyingCurrencyCode:currency})},201);
  }
  it("blocks empty and pending BOQ drafts without fabricating prices; accepts zero",async()=>{
-   let workspace=await send(endpoint);
+   const workspace=await send(endpoint);
    let preview=await send(endpoint+"/preview","POST",{...draft,leadVersion:workspace.leadVersion},201);
    expect(preview.ready).toBe(false);expect(preview.blockers).toContain("Add at least one BOQ line.");
    await add(leadId,"Priced PLC","100");await add(leadId,"Zero price","0");const pending=await add(leadId,"Pending item");
