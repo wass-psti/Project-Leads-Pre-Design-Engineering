@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { normalizeName, similarityRatio } from "@plpde/domain";
 import type { Prisma } from "@plpde/database";
+import type { Prisma } from "@plpde/database";
 import { DatabaseService } from "../../database/database.module.js";
 import {
   ClientDuplicateCheckDto,
