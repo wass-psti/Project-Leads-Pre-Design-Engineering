@@ -1,4 +1,4 @@
-import Decimal from "decimal.js";
+import { Decimal } from "decimal.js";
 
 export interface FxRate {
   fromCurrencyCode: string;
@@ -15,8 +15,8 @@ export interface PricingInput {
   rates: FxRate[];
   calculationDate: Date;
   baseCurrencyCode: string;
-  // R2: supplied from the global Setting; never a per-lead or per-line override.
-  globalMarkupPct: string; // R2: value read from the single global Setting, never a lead or line override.
+  // R2: value read from the single global Setting, never a lead or line override.
+  globalMarkupPct: string;
   currencyMinorUnit: number;
 }
 
