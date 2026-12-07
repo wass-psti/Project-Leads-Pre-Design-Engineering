@@ -242,6 +242,7 @@ model User {
 }
 
 model Currency {
+  id               String             @unique @default(uuid()) @db.Uuid
   code             String             @id @db.VarChar(3)
   name             String             @db.VarChar(80)
   minorUnit        Int                @default(2)

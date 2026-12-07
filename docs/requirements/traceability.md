@@ -6,7 +6,7 @@
 | M2 — Frontend | `apps/web` Next.js App Router, React, TypeScript and Tailwind v4 | Web typecheck and production build |
 | M3 — Components | `components.json`, shadcn/ui-compatible Button/Card, Lucide React | Web build and lint |
 | M4 — Backend | NestJS modules, health endpoint and OpenAPI 3.1 generator | API build and OpenAPI generation |
-| M5 — Database | `packages/database/prisma/schema.prisma` | Prisma schema validation and client generation |
+| M5 — Database | `packages/database/prisma/schema.prisma` | Prisma validation, client generation and 55-model UUID/audit schema contract test |
 | M6 — Migrations | Generated baseline migration committed by bootstrap workflow | Fresh PostgreSQL 16 replay, repeat deploy and drift check |
 | M7 — Configuration | `prisma/seed.ts` | Idempotent role, stage, lead type, source, currency and global-setting seed tests; unspecified type-specific checklists/required fields explicitly deferred |
 | M8 — Financial foundation | `packages/domain/src/pricing.ts` | Decimal pricing and FX golden tests |

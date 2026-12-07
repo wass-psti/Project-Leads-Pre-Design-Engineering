@@ -28,7 +28,7 @@ describe.skipIf(!integrationEnabled)("PostgreSQL foundation", () => {
         orderBy: { sortOrder: "asc" }
       }),
       db.leadTypeDefinition.findMany({ select: { key: true }, orderBy: { sortOrder: "asc" } }),
-      db.currency.findMany({ select: { code: true, isBase: true, minorUnit: true }, orderBy: { code: "asc" } })
+      db.currency.findMany({ select: { id: true, code: true, isBase: true, minorUnit: true }, orderBy: { code: "asc" } })
     ]);
 
     expect(roles.map((role) => role.key)).toEqual(["admin", "engineer", "sales_estimator", "viewer"]);
@@ -41,6 +41,7 @@ describe.skipIf(!integrationEnabled)("PostgreSQL foundation", () => {
       "project", "quotation_request", "technical_support", "service", "site_visit", "pre_bid", "telemarketing"
     ]);
     expect(currencies.map((currency) => currency.code)).toEqual(["EUR", "PHP", "SAR", "SGD", "USD"]);
+    expect(currencies.every((currency) => /^[0-9a-f-]{36}$/i.test(currency.id))).toBe(true);
     expect(currencies.filter((currency) => currency.isBase).map((currency) => currency.code)).toEqual(["PHP"]);
     expect(currencies.every((currency) => currency.minorUnit === 2)).toBe(true);
   });
