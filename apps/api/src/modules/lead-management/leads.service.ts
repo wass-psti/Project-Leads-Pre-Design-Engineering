@@ -1,0 +1,687 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException
+} from "@nestjs/common";
+import { normalizeName, similarityRatio } from "@plpde/domain";
+import type { Prisma } from "@plpde/database";
+import { DatabaseService } from "../../database/database.module.js";
+import {
+  ChangeLeadStageDto,
+  CreateLeadDto,
+  LeadDuplicateCheckDto,
+  LeadListQueryDto,
+  ReplaceLeadAssigneesDto,
+  UpdateLeadDto
+} from "./dto.js";
+import { dateOrNull, resolveActor, writeAudit } from "./shared.js";
+
+const duplicateThreshold = 0.9;
+const leadInclude = {
+  client: { select: { id: true, name: true } },
+  type: { select: { id: true, key: true, label: true, requiredFields: true, defaultChecklist: true } },
+  source: { select: { id: true, key: true, label: true } },
+  stage: { select: { id: true, key: true, label: true, color: true } },
+  contact: { select: { id: true, name: true, email: true, phone: true } },
+  site: { select: { id: true, name: true, address: true } },
+  assignees: {
+    where: { archivedAt: null },
+    include: { user: { select: { id: true, name: true, email: true, avatarUrl: true, jobTitle: true } } }
+  }
+} satisfies Prisma.LeadInclude;
+
+function completeness(lead: {
+  clientId: string | null;
+  designObjectives: string | null;
+  timelineStart: Date | null;
+  timelineEnd: Date | null;
+  dueDate: Date | null;
+  scopeIn: string | null;
+  scopeOut: string | null;
+  siteId: string | null;
+  assignees: Array<unknown>;
+  type: { requiredFields: string[] } | null;
+}) {
+  const missing = new Set<string>();
+  if (!lead.clientId) missing.add("Client");
+  if (!lead.assignees.length) missing.add("Assignee");
+  if (!lead.designObjectives?.trim()) missing.add("Design objectives");
+  if (!lead.timelineStart || !lead.timelineEnd) missing.add("Timeline dates");
+
+  const fieldLabels: Record<string, { label: string; present: boolean }> = {
+    designObjectives: { label: "Design objectives", present: Boolean(lead.designObjectives?.trim()) },
+    scopeIn: { label: "Scope in", present: Boolean(lead.scopeIn?.trim()) },
+    scopeOut: { label: "Scope out", present: Boolean(lead.scopeOut?.trim()) },
+    timelineStart: { label: "Timeline start", present: Boolean(lead.timelineStart) },
+    timelineEnd: { label: "Timeline end", present: Boolean(lead.timelineEnd) },
+    dueDate: { label: "Due date", present: Boolean(lead.dueDate) },
+    siteId: { label: "Site", present: Boolean(lead.siteId) }
+  };
+
+  for (const field of lead.type?.requiredFields ?? []) {
+    const definition = fieldLabels[field];
+    if (definition && !definition.present) missing.add(definition.label);
+  }
+
+  const total = 4 + (lead.type?.requiredFields ?? []).filter((field) => field in fieldLabels && !["designObjectives", "timelineStart", "timelineEnd"].includes(field)).length;
+  return {
+    complete: Math.max(0, total - missing.size),
+    total,
+    percent: total ? Math.round(((total - missing.size) / total) * 100) : 100,
+    missing: [...missing]
+  };
+}
+
+@Injectable()
+export class LeadsService {
+  constructor(private readonly database: DatabaseService) {}
+
+  async list(query: LeadListQueryDto) {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 25;
+    const search = query.q?.trim();
+    const cutoff = query.inactiveDays
+      ? new Date(Date.now() - query.inactiveDays * 24 * 60 * 60 * 1000)
+      : undefined;
+
+    const where: Prisma.LeadWhereInput = {
+      archivedAt: null,
+      ...(query.stageKey ? { stage: { key: query.stageKey } } : {}),
+      ...(query.typeKey ? { type: { key: query.typeKey } } : {}),
+      ...(query.clientId ? { clientId: query.clientId } : {}),
+      ...(query.sourceKey ? { source: { key: query.sourceKey } } : {}),
+      ...(query.assigneeId ? { assignees: { some: { userId: query.assigneeId, archivedAt: null } } } : {}),
+      ...(query.stuck === "true" ? { stage: { key: "stuck" } } : {}),
+      ...(query.stuck === "false" ? { stage: { key: { not: "stuck" } } } : {}),
+      ...(query.fromDate || query.toDate
+        ? {
+            dueDate: {
+              ...(query.fromDate ? { gte: new Date(query.fromDate) } : {}),
+              ...(query.toDate ? { lte: new Date(query.toDate) } : {})
+            }
+          }
+        : {}),
+      ...(cutoff
+        ? {
+            updatedAt: { lt: cutoff },
+            posts: { none: { createdAt: { gt: cutoff }, archivedAt: null } }
+          }
+        : {}),
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: "insensitive" } },
+              { leadNo: { contains: search, mode: "insensitive" } },
+              { client: { is: { name: { contains: search, mode: "insensitive" } } } },
+              { boqLines: { some: { OR: [
+                { description: { contains: search, mode: "insensitive" } },
+                { modelPartNo: { contains: search, mode: "insensitive" } },
+                { note: { contains: search, mode: "insensitive" } }
+              ] } } },
+              { posts: { some: { body: { contains: search, mode: "insensitive" }, archivedAt: null } } }
+            ]
+          }
+        : {})
+    };
+
+    const [rows, total] = await Promise.all([
+      this.database.prisma.lead.findMany({
+        where,
+        orderBy: [{ updatedAt: "desc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          ...leadInclude,
+          posts: {
+            where: { archivedAt: null },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { createdAt: true }
+          }
+        }
+      }),
+      this.database.prisma.lead.count({ where })
+    ]);
+
+    const items = rows.map((lead) => ({
+      ...lead,
+      lastActivityAt: lead.posts[0]?.createdAt ?? lead.updatedAt,
+      completeness: completeness(lead)
+    }));
+
+    return { items, page, pageSize, total, view: query.view ?? "table" };
+  }
+
+  async checkDuplicates(input: LeadDuplicateCheckDto) {
+    const normalizedName = normalizeName(input.name);
+    if (!normalizedName) {
+      throw new BadRequestException({ message: "Enter a lead name to check for duplicates.", field: "name" });
+    }
+
+    const candidates = await this.database.prisma.lead.findMany({
+      where: {
+        clientId: input.clientId,
+        archivedAt: null,
+        ...(input.excludeLeadId ? { id: { not: input.excludeLeadId } } : {})
+      },
+      select: { id: true, leadNo: true, name: true, stage: { select: { label: true } } },
+      orderBy: { updatedAt: "desc" }
+    });
+
+    const duplicates = candidates
+      .map((lead) => ({
+        ...lead,
+        similarity: similarityRatio(normalizedName, lead.name)
+      }))
+      .filter((lead) => lead.similarity >= duplicateThreshold)
+      .sort((left, right) => right.similarity - left.similarity)
+      .slice(0, 5);
+
+    return {
+      threshold: duplicateThreshold,
+      duplicates: duplicates.map((lead) => ({
+        id: lead.id,
+        leadNo: lead.leadNo,
+        name: lead.name,
+        stage: lead.stage.label,
+        similarityPercent: Math.round(lead.similarity * 100)
+      }))
+    };
+  }
+
+  async create(input: CreateLeadDto, actorId?: string) {
+    const normalizedName = normalizeName(input.name);
+    if (!normalizedName) {
+      throw new BadRequestException({ message: "Enter a valid lead name.", field: "name" });
+    }
+    if (input.timelineStart && input.timelineEnd && input.timelineStart > input.timelineEnd) {
+      throw new BadRequestException("Timeline end must be on or after timeline start.");
+    }
+    const uniqueUserIds = new Set(input.assignees.map((assignee) => assignee.userId));
+    if (uniqueUserIds.size !== input.assignees.length) {
+      throw new BadRequestException("Each assignee can appear only once.");
+    }
+
+    return this.database.prisma.$transaction(async (tx) => {
+      const actor = await resolveActor(tx, actorId);
+      const [client, type, source, stage, users] = await Promise.all([
+        tx.client.findFirst({ where: { id: input.clientId, archivedAt: null } }),
+        tx.leadTypeDefinition.findFirst({ where: { key: input.typeKey, isActive: true, archivedAt: null } }),
+        tx.leadSourceDefinition.findFirst({ where: { key: input.sourceKey, isActive: true, archivedAt: null } }),
+        tx.stageDefinition.findFirst({ where: { key: "new", isActive: true, archivedAt: null } }),
+        tx.user.findMany({
+          where: { id: { in: [...uniqueUserIds] }, status: "ACTIVE", archivedAt: null },
+          select: { id: true }
+        })
+      ]);
+      if (!client) throw new BadRequestException("Select an existing active client.");
+      if (!type) throw new BadRequestException("Select an active lead type.");
+      if (!source) throw new BadRequestException("Select an active lead source.");
+      if (!stage) throw new BadRequestException("The New pipeline stage is not configured.");
+      if (users.length !== uniqueUserIds.size) {
+        throw new BadRequestException("Every assignee must be an active team member.");
+      }
+
+      if (input.contactId) {
+        const contact = await tx.contact.findFirst({
+          where: { id: input.contactId, clientId: client.id, archivedAt: null }
+        });
+        if (!contact) throw new BadRequestException("Select a contact belonging to the chosen client.");
+      }
+      if (input.siteId) {
+        const site = await tx.site.findFirst({
+          where: { id: input.siteId, clientId: client.id, archivedAt: null }
+        });
+        if (!site) throw new BadRequestException("Select a site belonging to the chosen client.");
+      }
+
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261207, 1)`;
+      const yearPrefix = `LD-${new Date().getUTCFullYear()}-`;
+      const lastLead = await tx.lead.findFirst({
+        where: { leadNo: { startsWith: yearPrefix } },
+        orderBy: { leadNo: "desc" },
+        select: { leadNo: true }
+      });
+      const nextNumber = Number(lastLead?.leadNo.slice(yearPrefix.length) ?? 0) + 1;
+      const leadNo = `${yearPrefix}${String(nextNumber).padStart(4, "0")}`;
+
+      const lead = await tx.lead.create({
+        data: {
+          leadNo,
+          name: input.name.trim(),
+          description: input.description?.trim() || null,
+          designObjectives: input.designObjectives?.trim() || null,
+          clientId: client.id,
+          contactId: input.contactId ?? null,
+          siteId: input.siteId ?? null,
+          typeId: type.id,
+          sourceId: source.id,
+          stageId: stage.id,
+          dueDate: dateOrNull(input.dueDate),
+          timelineStart: dateOrNull(input.timelineStart),
+          timelineEnd: dateOrNull(input.timelineEnd),
+          scopeIn: input.scopeIn?.trim() || null,
+          scopeOut: input.scopeOut?.trim() || null,
+          standards: input.standards?.trim() || null,
+          quoteCurrencyCode: client.preferredCurrencyCode,
+          priority: input.priority ?? "normal",
+          createdById: actor,
+          updatedById: actor,
+          assignees: {
+            create: input.assignees.map((assignee) => ({
+              userId: assignee.userId,
+              roleOnLead: assignee.roleOnLead.trim(),
+              createdById: actor,
+              updatedById: actor
+            }))
+          }
+        },
+        include: leadInclude
+      });
+
+      await tx.leadAssignmentHistory.createMany({
+        data: input.assignees.map((assignee) => ({
+          leadId: lead.id,
+          userId: assignee.userId,
+          assignedById: actor,
+          createdById: actor,
+          action: "ASSIGNED",
+          reason: "Initial lead assignment"
+        }))
+      });
+      await tx.stageHistory.create({
+        data: {
+          leadId: lead.id,
+          fromStageId: null,
+          toStageId: stage.id,
+          changedById: actor,
+          createdById: actor,
+          reason: "Lead created in the New stage"
+        }
+      });
+
+      const checklist = Array.isArray(type.defaultChecklist)
+        ? type.defaultChecklist as Array<{ key?: unknown; label?: unknown }>
+        : [];
+      const tasks = checklist
+        .filter((item) => typeof item.label === "string" && item.label.trim())
+        .map((item) => ({
+          leadId: lead.id,
+          title: String(item.label).trim(),
+          description: `Default checklist item: ${String(item.key ?? "checklist")}`,
+          createdById: actor,
+          updatedById: actor
+        }));
+      if (tasks.length) await tx.task.createMany({ data: tasks });
+
+      await writeAudit(tx, {
+        actorId: actor,
+        action: "lead.created",
+        entityType: "lead",
+        entityId: lead.id,
+        diff: { leadNo, name: lead.name, clientId: client.id, typeKey: type.key, sourceKey: source.key, assignees: input.assignees }
+      });
+
+      return this.getLeadWithinTransaction(tx, lead.id);
+    });
+  }
+
+  async getById(id: string) {
+    const lead = await this.database.prisma.lead.findFirst({
+      where: { id, archivedAt: null },
+      include: {
+        ...leadInclude,
+        stageHistory: {
+          orderBy: { changedAt: "asc" },
+          include: {
+            fromStage: { select: { label: true, key: true } },
+            toStage: { select: { label: true, key: true } },
+            changedBy: { select: { id: true, name: true } }
+          }
+        },
+        assignmentHistory: {
+          orderBy: { changedAt: "asc" },
+          include: {
+            user: { select: { id: true, name: true } },
+            assignedBy: { select: { id: true, name: true } }
+          }
+        },
+        tasks: { where: { archivedAt: null }, orderBy: { createdAt: "asc" } },
+        quotes: {
+          where: { archivedAt: null },
+          orderBy: [{ quoteNo: "asc" }, { revision: "desc" }],
+          select: { id: true, quoteNo: true, revision: true, status: true, currencyCode: true, grandTotal: true, createdAt: true }
+        },
+        purchaseOrders: {
+          where: { archivedAt: null },
+          orderBy: { poDate: "desc" },
+          select: { id: true, poNo: true, poDate: true, amount: true, currencyCode: true }
+        },
+        posts: {
+          where: { archivedAt: null },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          include: { author: { select: { id: true, name: true } } }
+        }
+      }
+    });
+    if (!lead) throw new NotFoundException("Lead not found.");
+    return { ...lead, completeness: completeness(lead) };
+  }
+
+  async update(id: string, input: UpdateLeadDto, actorId?: string) {
+    return this.database.prisma.$transaction(async (tx) => {
+      const actor = await resolveActor(tx, actorId);
+      const before = await tx.lead.findFirst({ where: { id, archivedAt: null } });
+      if (!before) throw new NotFoundException("Lead not found.");
+      if (input.timelineStart && input.timelineEnd && input.timelineStart > input.timelineEnd) {
+        throw new BadRequestException("Timeline end must be on or after timeline start.");
+      }
+
+      const clientId = input.clientId ?? before.clientId;
+      if (clientId) {
+        const client = await tx.client.findFirst({ where: { id: clientId, archivedAt: null } });
+        if (!client) throw new BadRequestException("Select an existing active client.");
+      }
+      if (input.contactId) {
+        const contact = await tx.contact.findFirst({ where: { id: input.contactId, clientId, archivedAt: null } });
+        if (!contact) throw new BadRequestException("Select a contact belonging to the chosen client.");
+      }
+      if (input.siteId) {
+        const site = await tx.site.findFirst({ where: { id: input.siteId, clientId, archivedAt: null } });
+        if (!site) throw new BadRequestException("Select a site belonging to the chosen client.");
+      }
+
+      const type = input.typeKey
+        ? await tx.leadTypeDefinition.findFirst({ where: { key: input.typeKey, isActive: true, archivedAt: null } })
+        : null;
+      if (input.typeKey && !type) throw new BadRequestException("Select an active lead type.");
+      const source = input.sourceKey
+        ? await tx.leadSourceDefinition.findFirst({ where: { key: input.sourceKey, isActive: true, archivedAt: null } })
+        : null;
+      if (input.sourceKey && !source) throw new BadRequestException("Select an active lead source.");
+
+      const result = await tx.lead.updateMany({
+        where: { id, version: input.version, archivedAt: null },
+        data: {
+          ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+          ...(input.clientId !== undefined ? { clientId: input.clientId } : {}),
+          ...(input.typeKey !== undefined ? { typeId: type?.id } : {}),
+          ...(input.sourceKey !== undefined ? { sourceId: source?.id } : {}),
+          ...(input.contactId !== undefined ? { contactId: input.contactId } : {}),
+          ...(input.siteId !== undefined ? { siteId: input.siteId } : {}),
+          ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
+          ...(input.designObjectives !== undefined ? { designObjectives: input.designObjectives?.trim() || null } : {}),
+          ...(input.dueDate !== undefined ? { dueDate: dateOrNull(input.dueDate) } : {}),
+          ...(input.timelineStart !== undefined ? { timelineStart: dateOrNull(input.timelineStart) } : {}),
+          ...(input.timelineEnd !== undefined ? { timelineEnd: dateOrNull(input.timelineEnd) } : {}),
+          ...(input.scopeIn !== undefined ? { scopeIn: input.scopeIn?.trim() || null } : {}),
+          ...(input.scopeOut !== undefined ? { scopeOut: input.scopeOut?.trim() || null } : {}),
+          ...(input.standards !== undefined ? { standards: input.standards?.trim() || null } : {}),
+          ...(input.priority !== undefined ? { priority: input.priority } : {}),
+          updatedById: actor,
+          version: { increment: 1 }
+        }
+      });
+
+      if (!result.count) {
+        const current = await tx.lead.findUnique({ where: { id }, select: { version: true } });
+        if (!current) throw new NotFoundException("Lead not found.");
+        throw new ConflictException({
+          message: "Someone else changed this lead. Review the current record, then save again.",
+          currentVersion: current.version
+        });
+      }
+
+      const updated = await tx.lead.findUniqueOrThrow({ where: { id } });
+      await writeAudit(tx, {
+        actorId: actor,
+        action: "lead.updated",
+        entityType: "lead",
+        entityId: id,
+        diff: { before: { name: before.name, designObjectives: before.designObjectives }, after: { name: updated.name, designObjectives: updated.designObjectives } }
+      });
+      return this.getLeadWithinTransaction(tx, id);
+    });
+  }
+
+  async replaceAssignees(id: string, input: ReplaceLeadAssigneesDto, actorId?: string) {
+    const uniqueIds = new Set(input.assignees.map((assignee) => assignee.userId));
+    if (uniqueIds.size !== input.assignees.length) {
+      throw new BadRequestException("Each assignee can appear only once.");
+    }
+
+    return this.database.prisma.$transaction(async (tx) => {
+      const actor = await resolveActor(tx, actorId);
+      const lead = await tx.lead.findFirst({ where: { id, archivedAt: null } });
+      if (!lead) throw new NotFoundException("Lead not found.");
+
+      const users = await tx.user.findMany({
+        where: { id: { in: [...uniqueIds] }, status: "ACTIVE", archivedAt: null },
+        select: { id: true }
+      });
+      if (users.length !== uniqueIds.size) {
+        throw new BadRequestException("Every assignee must be an active team member.");
+      }
+
+      const [existing, historyAt] = await Promise.all([
+        tx.leadAssignee.findMany({ where: { leadId: id } }),
+        Promise.resolve(new Date())
+      ]);
+      const existingByUser = new Map(existing.map((item) => [item.userId, item]));
+      const desiredByUser = new Map(input.assignees.map((item) => [item.userId, item]));
+
+      for (const current of existing.filter((item) => !item.archivedAt && !desiredByUser.has(item.userId))) {
+        await tx.leadAssignee.update({
+          where: { id: current.id },
+          data: { archivedAt: historyAt, updatedById: actor, version: { increment: 1 } }
+        });
+        await tx.leadAssignmentHistory.create({
+          data: {
+            leadId: id, userId: current.userId, assignedById: actor,
+            action: "UNASSIGNED", reason: input.reason ?? null, createdById: actor
+          }
+        });
+      }
+
+      for (const desired of input.assignees) {
+        const current = existingByUser.get(desired.userId);
+        if (current && !current.archivedAt) {
+          if (current.roleOnLead !== desired.roleOnLead) {
+            await tx.leadAssignee.update({
+              where: { id: current.id },
+              data: { roleOnLead: desired.roleOnLead.trim(), updatedById: actor, version: { increment: 1 } }
+            });
+            await tx.leadAssignmentHistory.create({
+              data: {
+                leadId: id, userId: desired.userId, assignedById: actor,
+                action: "ROLE_CHANGED", reason: input.reason ?? null, createdById: actor
+              }
+            });
+          }
+        } else if (current) {
+          await tx.leadAssignee.update({
+            where: { id: current.id },
+            data: {
+              archivedAt: null, roleOnLead: desired.roleOnLead.trim(),
+              updatedById: actor, version: { increment: 1 }
+            }
+          });
+          await tx.leadAssignmentHistory.create({
+            data: {
+              leadId: id, userId: desired.userId, assignedById: actor,
+              action: "REASSIGNED", reason: input.reason ?? null, createdById: actor
+            }
+          });
+        } else {
+          await tx.leadAssignee.create({
+            data: {
+              leadId: id, userId: desired.userId, roleOnLead: desired.roleOnLead.trim(),
+              createdById: actor, updatedById: actor
+            }
+          });
+          await tx.leadAssignmentHistory.create({
+            data: {
+              leadId: id, userId: desired.userId, assignedById: actor,
+              action: "ASSIGNED", reason: input.reason ?? null, createdById: actor
+            }
+          });
+        }
+      }
+
+      await tx.lead.update({
+        where: { id },
+        data: { updatedById: actor, version: { increment: 1 } }
+      });
+      await writeAudit(tx, {
+        actorId: actor,
+        action: "lead.assignees.replaced",
+        entityType: "lead",
+        entityId: id,
+        diff: { assignees: input.assignees, reason: input.reason ?? null }
+      });
+      return this.getLeadWithinTransaction(tx, id);
+    });
+  }
+
+  async changeStage(id: string, input: ChangeLeadStageDto, actorId?: string) {
+    return this.database.prisma.$transaction(async (tx) => {
+      const actor = await resolveActor(tx, actorId);
+      const lead = await tx.lead.findFirst({
+        where: { id, archivedAt: null },
+        include: {
+          stage: true,
+          assignees: { where: { archivedAt: null } },
+          boqLines: { where: { archivedAt: null }, select: { id: true, priceStatus: true } }
+        }
+      });
+      if (!lead) throw new NotFoundException("Lead not found.");
+
+      const target = await tx.stageDefinition.findFirst({
+        where: { key: input.stageKey, isActive: true, archivedAt: null }
+      });
+      if (!target) throw new BadRequestException("Select an active pipeline stage.");
+      if (target.id === lead.stageId) return this.getLeadWithinTransaction(tx, id);
+
+      const missing: string[] = [];
+      if (target.key === "costing") {
+        if (!lead.designObjectives?.trim()) missing.push("Add design objectives.");
+        if (!lead.assignees.length) missing.push("Assign at least one person.");
+      }
+      if (target.key === "quoted") {
+        const sentQuotes = await tx.quote.findMany({
+          where: { leadId: id, status: "SENT", archivedAt: null },
+          include: { lines: { include: { boqLine: { select: { id: true, priceStatus: true } } } } }
+        });
+        if (!sentQuotes.length) {
+          missing.push("Send a quote before moving this lead to Quoted.");
+        }
+        const unpricedCount = sentQuotes.reduce(
+          (count, quote) => count + quote.lines.filter(
+            (line) => line.boqLine && line.boqLine.priceStatus !== "PRICED"
+          ).length,
+          0
+        );
+        if (unpricedCount) missing.push(`${unpricedCount} included BOQ line(s) still need a buying price.`);
+      }
+      if (target.key === "po_received") {
+        const [acceptedQuote, purchaseOrder] = await Promise.all([
+          tx.quote.findFirst({ where: { leadId: id, status: "ACCEPTED", archivedAt: null }, select: { id: true } }),
+          tx.purchaseOrder.findFirst({ where: { leadId: id, archivedAt: null }, select: { id: true } })
+        ]);
+        if (!acceptedQuote && !purchaseOrder) {
+          missing.push("Record an accepted quote or a purchase order before moving this lead to PO received.");
+        }
+      }
+      if (target.key === "handed_over") {
+        missing.push("Use the handover action to move this lead to Handed over.");
+      }
+      if (target.key === "stuck") {
+        if (!input.stuckReason?.trim()) missing.push("Enter a reason for marking this lead Stuck.");
+        if (!input.stuckOwnerId) missing.push("Choose an owner for this Stuck lead.");
+        if (input.stuckOwnerId) {
+          const owner = await tx.user.findFirst({
+            where: { id: input.stuckOwnerId, status: "ACTIVE", archivedAt: null },
+            select: { id: true }
+          });
+          if (!owner) missing.push("Choose an active team member as the Stuck owner.");
+        }
+      }
+      if (target.key === "lost") {
+        if (!input.lostReasonId) missing.push("Choose a reason for marking this lead Lost.");
+        if (input.lostReasonId) {
+          const reason = await tx.lostReason.findFirst({
+            where: { id: input.lostReasonId, isActive: true, archivedAt: null },
+            select: { id: true }
+          });
+          if (!reason) missing.push("Choose an active lost reason.");
+        }
+      }
+      if (missing.length) {
+        throw new ConflictException({
+          message: "This stage change needs more information.",
+          missing
+        });
+      }
+
+      await tx.lead.update({
+        where: { id },
+        data: {
+          stageId: target.id,
+          ...(target.key === "stuck"
+            ? { stuckReason: input.stuckReason?.trim(), stuckOwnerId: input.stuckOwnerId }
+            : {}),
+          ...(target.key === "lost" ? { lostReasonId: input.lostReasonId } : {}),
+          updatedById: actor,
+          version: { increment: 1 }
+        }
+      });
+      await tx.stageHistory.create({
+        data: {
+          leadId: id,
+          fromStageId: lead.stageId,
+          toStageId: target.id,
+          changedById: actor,
+          createdById: actor,
+          reason: input.reason?.trim() || (target.key === "stuck" ? input.stuckReason?.trim() : null)
+        }
+      });
+      await writeAudit(tx, {
+        actorId: actor,
+        action: "lead.stage.changed",
+        entityType: "lead",
+        entityId: id,
+        diff: { from: lead.stage.key, to: target.key, reason: input.reason ?? input.stuckReason ?? null }
+      });
+      return this.getLeadWithinTransaction(tx, id);
+    });
+  }
+
+  private async getLeadWithinTransaction(tx: Prisma.TransactionClient, id: string) {
+    const lead = await tx.lead.findFirst({
+      where: { id, archivedAt: null },
+      include: {
+        ...leadInclude,
+        stageHistory: {
+          orderBy: { changedAt: "asc" },
+          include: {
+            fromStage: { select: { label: true, key: true } },
+            toStage: { select: { label: true, key: true } },
+            changedBy: { select: { id: true, name: true } }
+          }
+        },
+        assignmentHistory: {
+          orderBy: { changedAt: "asc" },
+          include: {
+            user: { select: { id: true, name: true } },
+            assignedBy: { select: { id: true, name: true } }
+          }
+        },
+        tasks: { where: { archivedAt: null }, orderBy: { createdAt: "asc" } }
+      }
+    });
+    if (!lead) throw new NotFoundException("Lead not found.");
+    return { ...lead, completeness: completeness(lead) };
+  }
+}

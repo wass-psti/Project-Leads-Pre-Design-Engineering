@@ -5,6 +5,7 @@ import {
   NotFoundException
 } from "@nestjs/common";
 import { normalizeName, similarityRatio } from "@plpde/domain";
+import type { Prisma } from "@plpde/database";
 import { DatabaseService } from "../../database/database.module.js";
 import {
   ClientDuplicateCheckDto,
@@ -16,7 +17,7 @@ import {
   UpdateContactDto,
   UpdateSiteDto
 } from "./dto.js";
-import { dateOrNull, resolveActor, writeAudit } from "./shared.js";
+import { resolveActor, writeAudit } from "./shared.js";
 
 const duplicateThreshold = 0.9;
 
@@ -471,7 +472,7 @@ export class ClientsService {
     });
   }
 
-  private async requireClient(tx: Parameters<Parameters<typeof this.database.prisma.$transaction>[0]>[0], clientId: string) {
+  private async requireClient(tx: Prisma.TransactionClient, clientId: string) {
     const client = await tx.client.findFirst({ where: { id: clientId, archivedAt: null }, select: { id: true } });
     if (!client) throw new NotFoundException("Client not found.");
     return client;
