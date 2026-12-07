@@ -298,3 +298,118 @@ test("client intake, lead workflow and persistence against real PostgreSQL", asy
     expect(item.assignmentHistory.some((entry) => entry.user.id === successor.id)).toBe(true);
   });
 });
+
+test("CP-PL-PDE-01C engineering workspace against real PostgreSQL", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const userResponse = await request.post(api + "/users", { data: { name: "Engineering Browser Owner", email: "engineering-browser@example.test", roleKey: "engineer" } });
+  expect(userResponse.status()).toBe(201);
+  const user = await userResponse.json();
+  const clientResponse = await request.post(api + "/clients", { data: { name: "Engineering Browser Client" } });
+  expect(clientResponse.status()).toBe(201);
+  const client = await clientResponse.json();
+  const leadResponse = await request.post(api + "/leads", { data: {
+    name: "Engineering Browser Lead", clientId: client.id, typeKey: "project", sourceKey: "email",
+    assignees: [{ userId: user.id, roleOnLead: "lead engineer" }], designObjectives: "Upgrade PLC", scopeIn: "Controls", scopeOut: "Civil",
+    timelineStart: "2026-12-15", timelineEnd: "2027-01-15"
+  } });
+  expect(leadResponse.status()).toBe(201);
+  const lead = await leadResponse.json();
+  await page.goto(web + "/leads/" + lead.id);
+  await page.getByLabel("Current operator for audit attribution").selectOption({ value: user.id });
+  await page.getByRole("tab", { name: "Engineering", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Pre-design engineering", exact: true })).toBeVisible();
+
+  await test.step("FR-E1 save structured requirements and verify progress", async () => {
+    const form = page.getByRole("form", { name: "Engineering requirements" });
+    await form.getByLabel("Applicable standards").fill("IEC 61131");
+    await form.getByLabel("Site conditions").fill("Indoor plant");
+    await form.getByLabel("DI count").fill("16");
+    await form.getByLabel("DO count").fill("8");
+    await form.getByLabel("AI count").fill("4");
+    await form.getByLabel("AO count").fill("2");
+    await form.getByLabel("Protocols (one per line)").fill("Modbus TCP");
+    await form.getByLabel("Power ratings").fill("24 VDC");
+    await form.getByLabel("Environment").fill("IP54");
+    await form.getByRole("button", { name: "Save engineering requirements" }).click();
+    await expect(page.getByText("Engineering requirements saved.", { exact: true })).toBeVisible();
+    await expect(page.getByText("9/9", { exact: true })).toBeVisible();
+  });
+
+  await test.step("FR-E2 preload template questions and BOQ section suggestions", async () => {
+    const form = page.getByRole("form", { name: "Discipline template" });
+    await form.locator("select").selectOption({ label: "PLC upgrade" });
+    await expect(form.getByText("PLC and I/O", { exact: true })).toBeVisible();
+    await form.getByRole("button", { name: "Apply discipline template" }).click();
+    await expect(page.getByText("Discipline template applied.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "What existing PLC and I/O must be migrated?" })).toBeVisible();
+  });
+
+  await test.step("FR-E3 create and resolve an assigned engineering risk", async () => {
+    const form = page.getByRole("form", { name: "Engineering register" });
+    await form.locator("select").filter({ has: page.getByRole("option", { name: "Risk", exact: true }) }).selectOption("RISK");
+    await form.getByLabel("Item title").fill("Browser cutover risk");
+    await form.getByLabel("Item description").fill("Confirm shutdown window");
+    await form.locator("select").filter({ has: page.getByRole("option", { name: "Unassigned", exact: true }) }).selectOption(user.id);
+    await form.getByRole("button", { name: "Add register item" }).click();
+    const row = page.getByRole("row").filter({ hasText: "Browser cutover risk" });
+    await expect(row).toContainText(user.name);
+    await row.getByRole("button", { name: "Edit item" }).click();
+    await form.locator("select").filter({ has: page.getByRole("option", { name: "RESOLVED", exact: true }) }).selectOption("RESOLVED");
+    await form.getByRole("button", { name: "Save register item" }).click();
+    await expect(row).toContainText("RESOLVED");
+  });
+
+  await test.step("FR-E4 record and complete site visit with checklist and photo reference", async () => {
+    const form = page.getByRole("form", { name: "Site visit" });
+    await form.getByLabel("Scheduled date and time (UTC)").fill("2026-12-16T03:00");
+    await form.getByLabel("Visit findings").fill("Panel location confirmed");
+    await form.getByRole("button", { name: "Add checklist item" }).click();
+    await form.getByLabel("Checklist item 1", { exact: true }).fill("Inspect enclosure");
+    await form.getByLabel("Complete checklist item 1").check();
+    await form.getByLabel("Photo references (HTTPS URL per line)").fill("https://example.com/engineering-photo.jpg");
+    await form.locator("select").selectOption("COMPLETED");
+    await form.getByRole("button", { name: "Add site visit" }).click();
+    await expect(page.getByText("Site visit saved.", { exact: true })).toBeVisible();
+    await expect(page.getByText("1/1 checklist items completed", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Photo reference 1" })).toHaveAttribute("href", "https://example.com/engineering-photo.jpg");
+  });
+
+  await test.step("FR-E5 review a design deliverable and reset review on revision", async () => {
+    const form = page.getByRole("form", { name: "Design deliverable" });
+    await form.getByLabel("Deliverable title").fill("Browser panel layout");
+    await form.getByRole("button", { name: "Add deliverable" }).click();
+    const row = page.getByRole("row").filter({ hasText: "Browser panel layout" });
+    await expect(row).toContainText("DRAFT");
+    await row.getByRole("button", { name: "Edit deliverable" }).click();
+    const review = form.locator("select").filter({ has: page.getByRole("option", { name: "IN_REVIEW", exact: true }) });
+    await review.selectOption("IN_REVIEW");
+    await form.getByRole("button", { name: "Save deliverable" }).click();
+    await expect(row).toContainText("IN_REVIEW");
+    await row.getByRole("button", { name: "Edit deliverable" }).click();
+    await review.selectOption("APPROVED");
+    await form.locator("select").filter({ has: page.getByRole("option", { name: "Not selected", exact: true }) }).selectOption(user.id);
+    await form.getByLabel("Review notes").fill("Checked layout");
+    await form.getByRole("button", { name: "Save deliverable" }).click();
+    await expect(row).toContainText("APPROVED");
+    await row.getByRole("button", { name: "Edit deliverable" }).click();
+    await form.getByLabel("Revision", { exact: true }).fill("B");
+    await form.getByRole("button", { name: "Save deliverable" }).click();
+    await expect(row).toContainText("DRAFT");
+  });
+
+  await test.step("Reload engineering workspace and verify persisted API records", async () => {
+    await page.reload();
+    await page.getByRole("tab", { name: "Engineering", exact: true }).click();
+    await expect(page.getByRole("form", { name: "Engineering requirements" }).getByLabel("DI count")).toHaveValue("16");
+    await expect(page.getByRole("row").filter({ hasText: "Browser cutover risk" })).toContainText("RESOLVED");
+    await expect(page.getByText("Panel location confirmed", { exact: true })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "Browser panel layout" })).toContainText("DRAFT");
+    const response = await request.get(api + "/leads/" + lead.id + "/engineering");
+    expect(response.ok()).toBeTruthy();
+    const workspace = await response.json();
+    expect(workspace.lead.ioCounts).toEqual({ di: 16, do: 8, ai: 4, ao: 2 });
+    expect(workspace.deliverables[0].revision).toBe("B");
+    expect(workspace.deliverables[0].reviewedById).toBeNull();
+    expect(workspace.progress.completedVisits).toBe(1);
+  });
+});
