@@ -3,6 +3,9 @@ import { test, expect } from "@playwright/test";
 const web = "http://localhost:3000";
 const api = "http://localhost:4000/api/v1";
 
+// Bound each interaction so an incorrect locator cannot consume the whole suite.
+test.use({ actionTimeout: 10_000 });
+
 test("client intake, lead workflow and persistence against real PostgreSQL", async ({ page, request }) => {
   test.setTimeout(240_000);
   const member = "Browser Acceptance Engineer";
@@ -203,10 +206,16 @@ test("client intake, lead workflow and persistence against real PostgreSQL", asy
 
   await test.step("Bulk assignment, stage transition and gated rejection", async () => {
     await page.goto(web + "/leads");
-    await page.getByLabel("Client", { exact: true }).selectOption({ label: client });
+    const clientFilter = page.locator("select").filter({
+      has: page.getByRole("option", { name: "All clients", exact: true })
+    });
+    await clientFilter.selectOption({ label: client });
+    await expect(clientFilter).toHaveValue(clientId);
     await expect(page.getByRole("link", { name: renamed, exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: secondLead, exact: true })).toBeVisible();
     async function selectBoth() {
+      // A completed bulk refresh clears selection and reloads current record versions.
+      await expect(page.getByText("0 lead(s) selected from the current result page", { exact: true })).toBeVisible();
       await page.getByRole("checkbox", { name: "Select " + renamed, exact: true }).check();
       await page.getByRole("checkbox", { name: "Select " + secondLead, exact: true }).check();
     }
@@ -269,7 +278,11 @@ test("client intake, lead workflow and persistence against real PostgreSQL", asy
     const memberCard = page.locator("div.font-semibold.text-ink").filter({ hasText: member }).locator("../..");
     await expect(memberCard.getByText("DEACTIVATED", { exact: true })).toBeVisible();
     await page.goto(web + "/workload");
-    await page.getByLabel("Discipline").selectOption("Browser PLC");
+    const disciplineFilter = page.locator("select").filter({
+      has: page.getByRole("option", { name: "All disciplines", exact: true })
+    });
+    await disciplineFilter.selectOption("Browser PLC");
+    await expect(disciplineFilter).toHaveValue("Browser PLC");
     const newCard = page.locator("section").filter({ has: page.getByRole("heading", { name: replacement, exact: true }) });
     await expect(newCard.getByRole("link", { name: task.title, exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: member, exact: true })).toHaveCount(0);
