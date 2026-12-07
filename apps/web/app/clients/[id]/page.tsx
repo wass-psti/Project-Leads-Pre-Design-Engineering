@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Building2, Plus, Save, X } from "lucide-react";
+import { ArrowLeft, Plus, Save } from "lucide-react";
 import { useParams } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -32,8 +32,17 @@ type ClientDetail = {
   contacts: Contact[]; sites: Site[]; leads: ClientLead[];
   metrics: {
     leadCount: number; quoteCount: number; acceptedQuoteCount: number;
-    quoteWinRateCount: number; quoteWinRateValue: number;
-    quotedValue: string; wonValue: string; lastInteractionAt: string | null;
+    quoteWinRateCount: number; quoteWinRateValue: number | null;
+    quotedValue: string | null; wonValue: string | null;
+    quoteValuesByCurrency: Array<{
+      currencyCode: string;
+      quoteCount: number;
+      acceptedQuoteCount: number;
+      quotedValue: string;
+      wonValue: string;
+      quoteWinRateValue: number;
+    }>;
+    lastInteractionAt: string | null;
   };
 };
 type ClientOption = { id: string; name: string; version: number };
@@ -267,7 +276,7 @@ export default function ClientDetailPage() {
           ["Leads", client.metrics.leadCount],
           ["Quotes sent", client.metrics.quoteCount],
           ["Quote win rate", `${client.metrics.quoteWinRateCount}%`],
-          ["Win rate by value", `${client.metrics.quoteWinRateValue}%`]
+          ["Win rate by value", client.metrics.quoteWinRateValue === null ? "By currency" : `${client.metrics.quoteWinRateValue}%`]
         ].map(([label, value]) => <Card className="kpi-card" key={label}><div className="kpi-label">{label}</div><div className="kpi-value">{value}</div></Card>)}
       </div>
 
@@ -288,8 +297,30 @@ export default function ClientDetailPage() {
                 <div><dt>Preferred currency</dt><dd>{client.preferredCurrency?.name ?? "—"}</dd></div>
                 <div><dt>Preferred language</dt><dd>{client.preferredLanguage ?? "—"}</dd></div>
                 <div><dt>Last interaction</dt><dd>{dateLabel(client.metrics.lastInteractionAt)}</dd></div>
-                <div><dt>Quoted value</dt><dd className="tabular-nums">{client.metrics.quotedValue} {client.preferredCurrencyCode ?? ""}</dd></div>
-                <div><dt>Won value</dt><dd className="tabular-nums">{client.metrics.wonValue} {client.preferredCurrencyCode ?? ""}</dd></div>
+                <div><dt>Quoted value</dt><dd className="tabular-nums">{client.metrics.quoteValuesByCurrency.map((item) => `${item.currencyCode} ${item.quotedValue}`).join(" · ") || "—"}</dd></div>
+                <div><dt>Won value</dt><dd className="tabular-nums">{client.metrics.quoteValuesByCurrency.map((item) => `${item.currencyCode} ${item.wonValue}`).join(" · ") || "—"}</dd></div>
+                {client.metrics.quoteValuesByCurrency.length > 0 && (
+                  <div className="mt-3 sm:col-span-2">
+                    <dt>Quote value by currency</dt>
+                    <dd className="mt-2">
+                      <div className="table-scroll">
+                        <table className="data-table">
+                          <thead><tr><th>Currency</th><th>Quotes</th><th>Accepted</th><th>Quoted</th><th>Won</th><th>Win rate</th></tr></thead>
+                          <tbody>{client.metrics.quoteValuesByCurrency.map((item) => (
+                            <tr key={item.currencyCode}>
+                              <td>{item.currencyCode}</td>
+                              <td>{item.quoteCount}</td>
+                              <td>{item.acceptedQuoteCount}</td>
+                              <td className="tabular-nums">{item.quotedValue}</td>
+                              <td className="tabular-nums">{item.wonValue}</td>
+                              <td>{item.quoteWinRateValue}%</td>
+                            </tr>
+                          ))}</tbody>
+                        </table>
+                      </div>
+                    </dd>
+                  </div>
+                )}
               </dl>
               {client.notes && <p className="mt-4 whitespace-pre-wrap text-sm text-muted">{client.notes}</p>}
             </section>

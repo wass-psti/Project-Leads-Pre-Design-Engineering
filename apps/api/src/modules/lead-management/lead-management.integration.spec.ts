@@ -353,6 +353,49 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     }, actorId);
     expect(staleAssignment.status).toBe(409);
 
+    const phpQuoteNo = `QT-${leadId.slice(0, 8)}-PHP`;
+    const usdQuoteNo = `QT-${leadId.slice(0, 8)}-USD`;
+    await database.prisma.quote.createMany({
+      data: [
+        {
+          leadId,
+          quoteNo: phpQuoteNo,
+          revision: 1,
+          status: "SENT",
+          currencyCode: "PHP",
+          markupPctSnapshot: "0",
+          fxSnapshot: {},
+          taxRuleSnapshot: {},
+          taxRateSnapshot: "0",
+          grandTotal: "1000.0000"
+        },
+        {
+          leadId,
+          quoteNo: phpQuoteNo,
+          revision: 2,
+          status: "ACCEPTED",
+          currencyCode: "PHP",
+          markupPctSnapshot: "0",
+          fxSnapshot: {},
+          taxRuleSnapshot: {},
+          taxRateSnapshot: "0",
+          grandTotal: "1200.0000"
+        },
+        {
+          leadId,
+          quoteNo: usdQuoteNo,
+          revision: 1,
+          status: "SENT",
+          currencyCode: "USD",
+          markupPctSnapshot: "0",
+          fxSnapshot: {},
+          taxRuleSnapshot: {},
+          taxRateSnapshot: "0",
+          grandTotal: "100.0000"
+        }
+      ]
+    });
+
     const savedView = await send(baseUrl, `/users/${actorId}/saved-views`, "POST", {
       name: "My stuck projects",
       configuration: { stageKey: "stuck", typeKey: "project" },
@@ -429,6 +472,21 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect(record(mergedClient.body).metrics).toBeTruthy();
     expect(Number(record(record(mergedClient.body).metrics).leadCount)).toBe(3);
     expect(record(mergedClient.body).preferredLanguage).toBe("en-PH");
+    const quoteMetrics = record(mergedClient.body).metrics as Record<string, unknown>;
+    expect(quoteMetrics.quoteCount).toBe(2);
+    expect(quoteMetrics.acceptedQuoteCount).toBe(1);
+    expect(quoteMetrics.quoteWinRateCount).toBe(50);
+    expect(quoteMetrics.quoteWinRateValue).toBeNull();
+    const currencyMetrics = quoteMetrics.quoteValuesByCurrency as Array<Record<string, unknown>>;
+    expect(currencyMetrics).toHaveLength(2);
+    const phpMetrics = currencyMetrics.find((item) => item.currencyCode === "PHP");
+    const usdMetrics = currencyMetrics.find((item) => item.currencyCode === "USD");
+    expect(phpMetrics?.quotedValue).toBe("1200.0000");
+    expect(phpMetrics?.wonValue).toBe("1200.0000");
+    expect(phpMetrics?.quoteWinRateValue).toBe(100);
+    expect(usdMetrics?.quotedValue).toBe("100.0000");
+    expect(usdMetrics?.wonValue).toBe("0.0000");
+    expect(usdMetrics?.quoteWinRateValue).toBe(0);
 
     const mergeAudit = await database.prisma.auditLog.findFirst({
       where: { action: "client.merged", entityId: clientId },

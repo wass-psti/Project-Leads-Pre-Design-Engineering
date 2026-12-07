@@ -305,7 +305,7 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
       setView(config.view as ViewMode);
     }
     if (typeof config.query === "string") setQuery(config.query);
-    setFilters((current) => ({
+    setFilters({
       stageKey: typeof config.stageKey === "string" ? config.stageKey : "",
       typeKey: typeof config.typeKey === "string" ? config.typeKey : "",
       clientId: typeof config.clientId === "string" ? config.clientId : "",
@@ -315,7 +315,7 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
       toDate: typeof config.toDate === "string" ? config.toDate : "",
       stuck: typeof config.stuck === "string" ? config.stuck : "",
       inactiveDays: typeof config.inactiveDays === "string" ? config.inactiveDays : ""
-    }));
+    });
   }
 
   function exportSelected() {

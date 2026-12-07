@@ -21,6 +21,32 @@ import {
 import { resolveActor, writeAudit } from "./shared.js";
 
 const duplicateThreshold = 0.9;
+const amountScale = 10_000n;
+
+function toScaledAmount(value: string) {
+  const raw = value.trim();
+  const negative = raw.startsWith("-");
+  const normalized = negative ? raw.slice(1) : raw;
+  const [wholePart = "0", fractionPart = ""] = normalized.split(".");
+  const whole = BigInt(wholePart || "0");
+  const fraction = BigInt((fractionPart + "0000").slice(0, 4));
+  const amount = whole * amountScale + fraction;
+  return negative ? -amount : amount;
+}
+
+function formatScaledAmount(value: bigint) {
+  const negative = value < 0n;
+  const absolute = negative ? -value : value;
+  const whole = absolute / amountScale;
+  const fraction = String(absolute % amountScale).padStart(4, "0");
+  return `${negative ? "-" : ""}${whole}.${fraction}`;
+}
+
+function valueWinRate(won: bigint, quoted: bigint) {
+  if (quoted === 0n) return 0;
+  const hundredths = (won * 10_000n + quoted / 2n) / quoted;
+  return Number(hundredths) / 100;
+}
 
 @Injectable()
 export class ClientsService {
@@ -192,12 +218,50 @@ export class ClientsService {
     if (!client) throw new NotFoundException("Client not found.");
 
     const quotes = client.leads.flatMap((lead) => lead.quotes);
-    const relevantQuotes = quotes.filter((quote) =>
+    const latestQuotesByNumber = new Map<string, (typeof quotes)[number]>();
+    for (const quote of quotes) {
+      const current = latestQuotesByNumber.get(quote.quoteNo);
+      if (!current || quote.revision > current.revision) {
+        latestQuotesByNumber.set(quote.quoteNo, quote);
+      }
+    }
+    const relevantQuotes = [...latestQuotesByNumber.values()].filter((quote) =>
       ["SENT", "ACCEPTED"].includes(quote.status)
     );
     const acceptedQuotes = relevantQuotes.filter((quote) => quote.status === "ACCEPTED");
-    const sentValue = relevantQuotes.reduce((total, quote) => total + Number(quote.grandTotal), 0);
-    const wonValue = acceptedQuotes.reduce((total, quote) => total + Number(quote.grandTotal), 0);
+    const totalsByCurrency = new Map<string, {
+      quoteCount: number;
+      acceptedQuoteCount: number;
+      quoted: bigint;
+      won: bigint;
+    }>();
+    for (const quote of relevantQuotes) {
+      const totals = totalsByCurrency.get(quote.currencyCode) ?? {
+        quoteCount: 0,
+        acceptedQuoteCount: 0,
+        quoted: 0n,
+        won: 0n
+      };
+      const amount = toScaledAmount(quote.grandTotal.toFixed(4));
+      totals.quoteCount += 1;
+      totals.quoted += amount;
+      if (quote.status === "ACCEPTED") {
+        totals.acceptedQuoteCount += 1;
+        totals.won += amount;
+      }
+      totalsByCurrency.set(quote.currencyCode, totals);
+    }
+    const quoteValuesByCurrency = [...totalsByCurrency.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([currencyCode, totals]) => ({
+        currencyCode,
+        quoteCount: totals.quoteCount,
+        acceptedQuoteCount: totals.acceptedQuoteCount,
+        quotedValue: formatScaledAmount(totals.quoted),
+        wonValue: formatScaledAmount(totals.won),
+        quoteWinRateValue: valueWinRate(totals.won, totals.quoted)
+      }));
+    const singleCurrencyTotals = quoteValuesByCurrency.length === 1 ? quoteValuesByCurrency[0] : null;
 
     const interactionDates = client.leads.flatMap((lead) => [
       lead.updatedAt,
@@ -218,11 +282,16 @@ export class ClientsService {
         quoteWinRateCount: relevantQuotes.length
           ? Math.round((acceptedQuotes.length / relevantQuotes.length) * 10000) / 100
           : 0,
-        quoteWinRateValue: sentValue
-          ? Math.round((wonValue / sentValue) * 10000) / 100
-          : 0,
-        quotedValue: sentValue.toFixed(4),
-        wonValue: wonValue.toFixed(4),
+        quoteWinRateValue: quoteValuesByCurrency.length > 1
+          ? null
+          : singleCurrencyTotals?.quoteWinRateValue ?? 0,
+        quotedValue: quoteValuesByCurrency.length > 1
+          ? null
+          : singleCurrencyTotals?.quotedValue ?? "0.0000",
+        wonValue: quoteValuesByCurrency.length > 1
+          ? null
+          : singleCurrencyTotals?.wonValue ?? "0.0000",
+        quoteValuesByCurrency,
         lastInteractionAt
       }
     };
