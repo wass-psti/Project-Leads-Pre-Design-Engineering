@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 const api="http://localhost:4000/api/v1",web="http://localhost:3000";
 test.use({actionTimeout:10000});
 test("CP-PL-PDE-01F quotation draft workspace",async({page,request})=>{
+ test.setTimeout(90000);
  const u=await request.post(api+"/users",{data:{name:"Quotation Browser Admin",email:"quotation-browser@example.test",roleKey:"admin"}});expect(u.status()).toBe(201);const user=await u.json();const headers={"x-actor-id":user.id};
  const c=await request.post(api+"/clients",{data:{name:"Quotation Browser Client",preferredCurrencyCode:"PHP"}});expect(c.status()).toBe(201);const client=await c.json();
  const contactResponse=await request.post(api+"/clients/"+client.id+"/contacts",{headers,data:{name:"Quotation Browser Contact",email:"quote-browser-contact@example.test",isPrimary:true}});expect(contactResponse.status()).toBe(201);const contact=await contactResponse.json();
@@ -46,4 +47,38 @@ test("CP-PL-PDE-01F quotation draft workspace",async({page,request})=>{
    const pending=page.waitForEvent("download");await page.getByRole("button",{name:"Download browser-bid.pdf"}).click();const downloaded=await pending;expect(await readFile(await downloaded.path())).toEqual(pdf);
    await page.reload();await page.getByRole("tab",{name:/^Quotes/}).click();await expect(page.getByRole("table",{name:"Tender records"})).toContainText("Requested");await expect(page.getByRole("table",{name:"Quotation revisions"}).getByRole("row").filter({hasText:"-R2"})).toContainText("ACCEPTED");
  });
+  await test.step("Open handover only at PO received and attach a scanned PO",async()=>{
+    await page.getByRole("tab",{name:"Handover",exact:true}).click();
+    await expect(page.getByText("Move the lead to PO received in Overview after recording an accepted quotation.")).toBeVisible();
+    const detail=await (await request.get(api+"/leads/"+lead.id,{headers})).json();
+    const stage=await request.post(api+"/leads/"+lead.id+"/stage",{headers,data:{version:detail.version,stageKey:"po_received"}});expect(stage.status()).toBe(201);
+    await page.reload();await page.getByRole("tab",{name:"Handover",exact:true}).click();
+    const upload=page.getByRole("form",{name:"Document upload"});
+    await upload.getByLabel("Choose document").setInputFiles({name:"browser-po.pdf",mimeType:"application/pdf",buffer:pdf});
+    await upload.getByRole("button",{name:"Upload document"}).click();
+    await expect(page.getByText("Document uploaded and scanned.")).toBeVisible({timeout:30000});
+    await page.getByRole("button",{name:"Refresh PO document choices"}).click();
+    await expect(page.getByText("Document choices refreshed.")).toBeVisible();
+    const editor=page.getByRole("form",{name:"Purchase order editor"});
+    await editor.getByLabel("PO number").fill("PO-BROWSER-01");
+    await editor.getByLabel("PO date").fill("2026-12-07");
+    await editor.getByLabel("PO amount").fill("302.40");
+    await editor.getByLabel("Scanned PO document").selectOption({label:"browser-po.pdf · v1"});
+    await editor.getByRole("button",{name:"Save purchase order"}).click();
+    await expect(page.getByText("Purchase order saved.")).toBeVisible();
+    await expect(page.getByRole("table",{name:"Handover purchase orders"})).toContainText("PO-BROWSER-01");
+  });
+  await test.step("Persist manager and attributed checklist without issuing a project code",async()=>{
+    await page.getByLabel("Project manager",{exact:true}).selectOption(user.id);
+    await page.getByRole("button",{name:"Save project manager"}).click();
+    await expect(page.getByText("Project manager saved.")).toBeVisible();
+    await page.getByRole("checkbox",{name:"PO checked against the quote (required)"}).check();
+    await expect(page.getByText("Checklist updated.")).toBeVisible();
+    await expect(page.getByRole("checkbox",{name:"Procurement list issued (required)"})).toBeDisabled();
+    await expect(page.getByRole("button",{name:"Hand over to execution"})).toBeDisabled();
+    await page.reload();await page.getByRole("tab",{name:"Handover",exact:true}).click();
+    await expect(page.getByLabel("Project manager",{exact:true})).toHaveValue(user.id);
+    await expect(page.getByRole("checkbox",{name:"PO checked against the quote (required)"})).toBeChecked();
+    await expect(page.getByRole("table",{name:"Handover purchase orders"})).toContainText("Checked");
+  });
 });
