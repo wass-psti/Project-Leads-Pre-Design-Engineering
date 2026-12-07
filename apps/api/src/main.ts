@@ -8,13 +8,13 @@ async function bootstrap() {
   app.setGlobalPrefix("api/v1");
 
   const openApiConfig = new DocumentBuilder()
+    .setOpenAPIVersion("3.1.0")
     .setTitle("Project Leads Pre-Design Engineering API")
     .setDescription("Versioned REST API for the Project Leads application.")
     .setVersion("1.0.0")
     .build();
 
   const document = SwaggerModule.createDocument(app, openApiConfig);
-  document.openapi = "3.1.0";
   SwaggerModule.setup("api/docs", app, document);
 
   app.enableShutdownHooks();
