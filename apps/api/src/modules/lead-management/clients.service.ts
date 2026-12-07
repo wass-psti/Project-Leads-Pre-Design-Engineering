@@ -220,6 +220,8 @@ export class ClientsService {
     const quotes = client.leads.flatMap((lead) => lead.quotes);
     const latestQuotesByNumber = new Map<string, (typeof quotes)[number]>();
     for (const quote of quotes) {
+      // Preparing a replacement does not supersede the last issued revision.
+      if (quote.status === "DRAFT" || quote.status === "PENDING_APPROVAL") continue;
       const current = latestQuotesByNumber.get(quote.quoteNo);
       if (!current || quote.revision > current.revision) {
         latestQuotesByNumber.set(quote.quoteNo, quote);

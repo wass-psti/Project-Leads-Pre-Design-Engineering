@@ -43,6 +43,7 @@ describe.skipIf(!enabled)("CP-PL-PDE-01F issuance and scheduled acceptance",()=>
  });
  it("FR-G6 approval threshold, version-bound approval and failed dispatch rollback",async()=>{
   await send(endpoint+"/policy","POST",{approvalThreshold:"200",followUpDays:[3,7,14],marginFloorPct:"20"},201);
+  await send("/leads/"+leadId+"/stage","POST",{version:(await workspace()).leadVersion,stageKey:"quoted"},409);
   first=record((await send(endpoint,"POST",{...draft,leadVersion:(await workspace()).leadVersion},201)).quote);
   await action(first,"send",{contactId},409);
   first=record((await action(first,"request-approval")).quote);expect(first.status).toBe("PENDING_APPROVAL");
@@ -65,6 +66,8 @@ describe.skipIf(!enabled)("CP-PL-PDE-01F issuance and scheduled acceptance",()=>
   const stored=await db.prisma.attachment.findMany({where:{ownerType:"quote",ownerId:String(first.id)},include:{file:true}});
   expect(stored).toHaveLength(2);expect(stored.every(row=>row.file.status==="READY"&&row.file.scannedAt!==null)).toBe(true);
   expect(await db.prisma.post.count({where:{leadId,kind:"SYSTEM",body:{contains:String(first.quoteNo)}}})).toBe(1);
+  const quoted=await send("/leads/"+leadId+"/stage","POST",{version:(await workspace()).leadVersion,stageKey:"quoted"},201);expect(record(quoted.stage).key).toBe("quoted");
+  await send("/leads/"+leadId+"/stage","POST",{version:(await workspace()).leadVersion,stageKey:"po_received"},409);
   const state=await workspace();expect(rows(state.followUps).filter(row=>row.quoteId===first.id)).toHaveLength(3);
   await action(first,"send",{contactId},409);
   await send(endpoint+"/"+first.id,"PATCH",{...draft,leadVersion:state.leadVersion,version:first.version},409);
@@ -91,14 +94,18 @@ describe.skipIf(!enabled)("CP-PL-PDE-01F issuance and scheduled acceptance",()=>
   await send(path+"/lines/"+line.id,"PATCH",{version:before.version,lineVersion:line.version,description:"Issued PLC updated",modelPartNo:"ISSUE-001",quantity:"2",unit:"pc",note:"Visible customer context",buyingPrice:"120",buyingCurrencyCode:"PHP"});
   second=record((await send(endpoint+"/"+first.id+"/revise","POST",{...draft,leadVersion:(await workspace()).leadVersion},201)).quote);
   expect(second.quoteNo).toBe(first.quoteNo);expect(second.revision).toBe(2);expect((await quote(first.id)).status).toBe("SENT");
+  const beforeIssue=record((await send("/clients/"+clientId)).metrics);expect(beforeIssue.quoteCount).toBe(1);expect(rows(beforeIssue.quoteValuesByCurrency)[0]?.quotedValue).toBe("302.4000");
   expect((await quote(first.id)).customerSnapshot).toEqual(firstSnapshot);expect(await file(first.id,"pdf")).toEqual(issuedPdf);expect(await file(first.id,"docx")).toEqual(issuedWord);
   second=record((await action(second,"send",{contactId})).quote);expect(second.status).toBe("SENT");expect((await quote(first.id)).status).toBe("SUPERSEDED");
   expect(pdfText(await file(second.id,"pdf"))).toContain("Revised client address");
   expect(record(second.customerSnapshot).totals).toEqual({subtotal:"324.00",taxTotal:"38.88",grandTotal:"362.88"});
   expect(await file(first.id,"pdf")).toEqual(issuedPdf);
+  const afterIssue=record((await send("/clients/"+clientId)).metrics);expect(afterIssue.quoteCount).toBe(1);expect(rows(afterIssue.quoteValuesByCurrency)[0]?.quotedValue).toBe("362.8800");
   second=record((await action(second,"decision",{status:"ACCEPTED",note:"Customer accepted"})).quote);expect(second.status).toBe("ACCEPTED");
   expect((await db.prisma.quote.findUniqueOrThrow({where:{id:String(second.id)}})).acceptedAt).toBeTruthy();
   expect(await db.prisma.quoteFollowUp.count({where:{quoteId:String(second.id),status:"SCHEDULED"}})).toBe(0);
+  const accepted=record((await send("/clients/"+clientId)).metrics);expect(accepted.quoteCount).toBe(1);expect(accepted.acceptedQuoteCount).toBe(1);expect(accepted.quoteWinRateCount).toBe(100);
+  const poStage=await send("/leads/"+leadId+"/stage","POST",{version:(await workspace()).leadVersion,stageKey:"po_received"},201);expect(record(poStage.stage).key).toBe("po_received");
  },90000);
  it("FR-G4 actual timer expires past-validity quotations and cancels outstanding follow-ups",async()=>{
   const legacy=await db.prisma.quote.create({data:{leadId:otherLead,quoteNo:"EXP-"+crypto.randomUUID(),status:"SENT",currencyCode:"PHP",markupPctSnapshot:"35",fxSnapshot:{},taxRuleSnapshot:{},taxRateSnapshot:"12",sentAt:new Date(Date.now()-86400000*5),sentById:admin,validityDate:new Date("2020-01-01")}});
