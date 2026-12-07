@@ -12,7 +12,7 @@ test("CP-PL-PDE-01F quotation draft workspace",async({page,request})=>{
  await test.step("Preview a BOQ-derived quotation with server totals and customer terms",async()=>{
    await page.goto(web+"/leads/"+lead.id);await page.getByLabel("Current operator for audit attribution").selectOption(user.id);await page.getByRole("tab",{name:/^Quotes/}).click();
    const editor=page.getByRole("form",{name:"Quotation draft editor"});await editor.getByLabel("Letterhead name").fill("Quotation Browser Company");await editor.getByLabel("Payment terms").fill("30 days");await editor.getByRole("checkbox",{name:"Show BOQ notes"}).check();await editor.getByRole("button",{name:"Preview quotation"}).click();
-   await expect(page.getByText("Grand total: PHP 302.40",{exact:true})).toBeVisible();await expect(page.getByRole("table",{name:"Customer quotation preview"})).toContainText("Panel context");
+   await expect(page.getByText("Grand total: PHP 302.40",{exact:true})).toBeVisible();await expect(page.getByRole("table",{name:"Customer quotation preview"})).toContainText("Panel context");await expect(page.getByRole("table",{name:"Customer quotation preview"}).getByRole("cell",{name:"135.00",exact:true})).toBeVisible();
  });
  await test.step("Persist and reload a quotation draft, then update note visibility",async()=>{
    await page.getByRole("button",{name:"Save quotation draft"}).click();await expect(page.getByText("Quotation draft saved.",{exact:true})).toBeVisible();

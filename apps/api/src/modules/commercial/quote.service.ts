@@ -6,7 +6,7 @@ import { writeAudit } from "../lead-management/shared.js";
 import { BoqService } from "./boq.service.js";
 import { decimalText } from "./boq-helpers.js";
 import type { QuoteActionDto, QuoteDecisionDto, QuoteDraftDto, QuoteFollowUpDto, QuotePolicyDto, QuoteSendDto, QuoteTaxDto, QuoteUpdateDto } from "./quote.dto.js";
-import { renderQuotation } from "./quote-document.js";
+import { displayUnitPrice, renderQuotation } from "./quote-document.js";
 import type { CustomerContent } from "./quote-document.js";
 import { QuoteDelivery } from "./quote-delivery.js";
 import type { StagedQuoteFiles } from "./quote-delivery.js";
@@ -22,12 +22,16 @@ function canonical(value:unknown):string{
  return JSON.stringify(value)??"null";
 }
 
+// Display-only prices never enter the immutable snapshot or financial calculations.
+function presentCustomer<T extends {lines:{sellingUnitPrice:string|null}[]}>(content:T){
+  return {...content,lines:content.lines.map(line=>({...line,sellingUnitPriceDisplay:line.sellingUnitPrice===null?null:displayUnitPrice(line.sellingUnitPrice)}))};
+}
 // Never return the raw database row or its internal financial snapshots to ordinary callers.
 function projection(row:Quote,commercial:boolean){
   return {id:row.id,leadId:row.leadId,quoteNo:row.quoteNo,revision:row.revision,status:row.status,version:row.version,currencyCode:row.currencyCode,
     subtotal:row.subtotal.toString(),taxTotal:row.taxTotal.toString(),grandTotal:row.grandTotal.toString(),taxRate:row.taxRateSnapshot.toString(),
     validityDate:row.validityDate,showNotes:row.showNotes,paymentTerms:row.paymentTerms,deliveryTerms:row.deliveryTerms,exclusions:row.exclusions,sentAt:row.sentAt,acceptedAt:row.acceptedAt,
-    customerSnapshot:row.customerSnapshot,
+    customerSnapshot:row.customerSnapshot?presentCustomer(row.customerSnapshot as unknown as CustomerContent):null,
     ...(commercial?{costTotal:row.costTotal?.toString()??null,marginTotal:row.marginTotal?.toString()??null,marginPct:row.marginPct?.toString()??null,markupPct:row.markupPctSnapshot.toString()}: {})};
 }
 
@@ -104,7 +108,7 @@ export class QuoteService {
       const result=await this.calculate(tx,leadId,input);
       if(result.lead.version!==input.leadVersion)throw new ConflictException("Lead or BOQ changed. Reload before preparing quotation.");
       const policy=await this.policy(tx,result.context.calculationDate);
-      return {ready:result.blockers.length===0,blockers:result.blockers,customerSnapshot:result.customer,
+      return {ready:result.blockers.length===0,blockers:result.blockers,customerSnapshot:presentCustomer(result.customer),
         commercial:{costTotal:result.totals.costTotal,marginTotal:result.totals.marginTotal,marginPct:result.totals.marginPct,markupPct:result.context.globalMarkupPct,marginFloorPct:policy.marginFloorPct,marginWarning:Number(result.totals.sellingTotal)>0&&Number(result.totals.marginPct)<Number(policy.marginFloorPct)}};
     },{isolationLevel:"RepeatableRead"});
   }

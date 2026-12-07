@@ -7,7 +7,7 @@ import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
 type CustomerLine={description:string;partNo:string|null;quantity:string;unit:string;note:string|null;sellingUnitPrice:string;lineTotal:string};
 export type CustomerContent={schemaVersion:number;leadName:string;clientName:string;clientAddress:string;contactName:string|null;letterheadName:string;letterheadAddress:string;designObjectives:string|null;scopeIn:string|null;scopeOut:string|null;currencyCode:string;taxName:string;taxRate:string;validityDate:string;showNotes:boolean;paymentTerms:string|null;deliveryTerms:string|null;exclusions:string|null;lines:CustomerLine[];totals:{subtotal:string;taxTotal:string;grandTotal:string}};
 type DocumentContent={reference:string;letterhead:string[];heading:string[];scope:string[];rows:string[][];totals:string[];terms:string[]};
-function displayUnitPrice(price:string){
+export function displayUnitPrice(price:string){
  return roundMoney(convertCurrency(price,"PHP","PHP",[],new Date(0),"PHP"),2).toFixed(2);
 }
 
