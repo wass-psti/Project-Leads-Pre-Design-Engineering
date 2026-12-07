@@ -1,0 +1,25 @@
+import "reflect-metadata";
+import { NestFactory } from "@nestjs/core";
+import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { AppModule } from "./app.module.js";
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.setGlobalPrefix("api/v1");
+
+  const openApiConfig = new DocumentBuilder()
+    .setTitle("Project Leads Pre-Design Engineering API")
+    .setDescription("Versioned REST API for the Project Leads application.")
+    .setVersion("1.0.0")
+    .build();
+
+  const document = SwaggerModule.createDocument(app, openApiConfig);
+  document.openapi = "3.1.0";
+  SwaggerModule.setup("api/docs", app, document);
+
+  app.enableShutdownHooks();
+  const port = Number(process.env.API_PORT ?? 4000);
+  await app.listen(port, "0.0.0.0");
+}
+
+void bootstrap();
