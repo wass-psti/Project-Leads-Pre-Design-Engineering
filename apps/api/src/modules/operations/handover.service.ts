@@ -18,7 +18,7 @@ export class HandoverService {
   constructor(private readonly database: DatabaseService, private readonly boq: BoqService) {}
 
   private async lead(tx: Prisma.TransactionClient, id: string) {
-    const lead = await tx.lead.findFirst({where:{id,archivedAt:null},select:{id:true,version:true,stage:{select:{key:true}}}});
+    const lead = await tx.lead.findFirst({where:{id,archivedAt:null},select:{id:true,version:true,stageId:true,stage:{select:{key:true}}}});
     if (!lead) throw new NotFoundException("Lead not found.");
     return lead;
   }
@@ -28,7 +28,8 @@ export class HandoverService {
     if (!access.commercial || !access.actor) throw new ForbiddenException("Handover preparation requires the existing commercial costing context.");
     const lead = await this.lead(tx, leadId);
     if (lead.stage.key !== "po_received") throw new ConflictException("Move the lead to PO received before preparing handover.");
-    const changed = await tx.lead.updateMany({where:{id:leadId,version,archivedAt:null},data:{version:{increment:1},updatedById:access.actor}});
+    if (lead.version !== version) throw new ConflictException("Lead changed. Reload the handover workspace.");
+    const changed = await tx.lead.updateMany({where:{id:leadId,version,stageId:lead.stageId,archivedAt:null},data:{version:{increment:1},updatedById:access.actor}});
     if (!changed.count) throw new ConflictException("Lead changed. Reload the handover workspace.");
     if (await tx.handover.findFirst({where:{leadId,completedAt:{not:null}}})) throw new ConflictException("Handover is already completed.");
     return access.actor;
