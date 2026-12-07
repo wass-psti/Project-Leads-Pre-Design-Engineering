@@ -57,9 +57,59 @@ describe.skipIf(!integrationEnabled)("PostgreSQL foundation", () => {
     expect(values.get("stale_lead_days")).toBe(14);
   });
 
-  it("stores role capabilities as configuration without adding runtime authorization", async () => {
-    expect(await database().rolePermission.count()).toBeGreaterThan(0);
-    expect(await database().role.count()).toBe(4);
+  it("matches the approved four-role capability matrix as configuration data", async () => {
+    const commonRead = [
+      "lead.read",
+      "client.read",
+      "stage.read",
+      "assignee.read",
+      "boq.read",
+      "quote.read",
+      "quote.selling.read",
+      "quote.total.read",
+      "catalog.read",
+      "activity.read"
+    ];
+
+    const expected = {
+      admin: [
+        ...commonRead,
+        "lead.write", "lead.stage.change", "client.write", "cost.read",
+        "boq.write", "boq.note.write", "boq.price.write", "quote.write",
+        "catalog.price.read", "catalog.write", "catalog.price.write",
+        "supplier.read", "rfq.manage", "activity.write", "handover.manage",
+        "project.code.issue", "fx.manage", "markup.manage", "users.manage",
+        "roles.manage", "configuration.manage", "audit.read", "data.export",
+        "data.export.cost"
+      ],
+      sales_estimator: [
+        ...commonRead,
+        "lead.write", "lead.stage.change", "client.write", "cost.read",
+        "boq.write", "boq.note.write", "boq.price.write", "quote.write",
+        "catalog.price.read", "catalog.write", "catalog.price.write",
+        "supplier.read", "rfq.manage", "activity.write", "handover.manage",
+        "project.code.issue", "data.export", "data.export.cost"
+      ],
+      engineer: [...commonRead, "boq.note.write", "activity.write"],
+      viewer: [...commonRead]
+    };
+
+    const rows = await database().role.findMany({
+      where: { key: { in: Object.keys(expected) } },
+      include: { permissions: { include: { permission: { select: { key: true } } } } }
+    });
+
+    const actual = Object.fromEntries(
+      rows.map((role) => [
+        role.key,
+        role.permissions.map((link) => link.permission.key).sort()
+      ])
+    );
+
+    expect(Object.keys(actual).sort()).toEqual(Object.keys(expected).sort());
+    for (const [roleKey, permissionKeys] of Object.entries(expected)) {
+      expect(actual[roleKey]).toEqual([...permissionKeys].sort());
+    }
   });
 
   it("enforces unique role keys", async () => {
