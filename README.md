@@ -1,2 +1,66 @@
-# Project-Leads-Pre-Design-Engineering
-Project Leads Pre-Design Engineering Application
+# Project Leads Pre-Design Engineering
+
+A modular-monolith application for industrial project lead intake, pre-design engineering, BOQ costing, quotations and handover.
+
+## Technology
+
+- Web: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4, shadcn/ui conventions and Lucide React
+- API: NestJS 12, REST and OpenAPI 3.1
+- Data: PostgreSQL 15+ and Prisma ORM 7
+- Financial calculations: decimal.js
+- Tests: Vitest, PostgreSQL integration tests and Playwright foundation
+- Workspace: pnpm
+
+## Repository layout
+
+```text
+apps/
+  api/                 NestJS API and OpenAPI generation
+  web/                 Next.js App Router application
+packages/
+  contracts/           Shared API contracts
+  database/            Prisma schema, migrations and seed data
+  domain/              Deterministic business calculations
+docs/                  Architecture, API, database and quality guidance
+scripts/               Repository quality checks
+```
+
+## Current implementation boundary
+
+CP-PL-PDE-01A establishes the repository, application shells, module boundaries, shared contracts, database model, configuration seeds, deterministic pricing foundation and automated verification.
+
+The functional lead, BOQ, quote, supplier and handover workflows are implemented in subsequent milestones. The current web screen intentionally contains no fabricated lead records.
+
+## Commands
+
+Node.js 24 or newer and pnpm 12 are used by CI.
+
+```bash
+pnpm install
+pnpm db:generate
+pnpm db:migrate:deploy
+pnpm db:seed
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+pnpm check:inference-only
+```
+
+Set `DATABASE_URL` using `.env.example` before database commands. Never commit a real connection string.
+
+## Database
+
+The initial migration is generated from the reviewed Prisma schema by the repository bootstrap workflow, committed to `main`, then replayed against a clean PostgreSQL 16 CI database. The workflow checks that the migrated database and Prisma schema agree.
+
+## Requirements
+
+The master prompt is authoritative. R1–R5, FR identifiers and AC identifiers remain traceable in the engineering documentation and tests. The UI is light mode only and follows the exact section 9.2 tokens.
+
+## Delivery policy
+
+- The canonical repository is public.
+- The delivery branch is `main`.
+- No local development setup is required from the user.
+- No model training, fine-tuning, gradient descent or backpropagation paths are part of this application.
+- No additional roles or authorization restrictions are introduced by this foundation milestone.

@@ -1,0 +1,32 @@
+{
+  "name": "project-leads-pre-design-engineering",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "dev:web": "pnpm --filter @plpde/web dev",
+    "dev:api": "pnpm --filter @plpde/api dev",
+    "build": "pnpm -r --if-present build",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm --filter @plpde/contracts build && pnpm --filter @plpde/database build && pnpm --filter @plpde/domain build && pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "db:generate": "pnpm --filter @plpde/database db:generate",
+    "db:migrate:deploy": "pnpm --filter @plpde/database db:migrate:deploy",
+    "db:migrate:status": "pnpm --filter @plpde/database db:migrate:status",
+    "db:seed": "pnpm --filter @plpde/database db:seed",
+    "db:check": "pnpm --filter @plpde/database db:check",
+    "api:openapi": "pnpm --filter @plpde/api openapi:generate",
+    "check:inference-only": "node scripts/check-inference-only.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.19.4",
+    "eslint": "9.39.5",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}
