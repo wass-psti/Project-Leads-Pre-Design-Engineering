@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   NotFoundException
 } from "@nestjs/common";
@@ -8,6 +9,8 @@ import { normalizeName, similarityRatio } from "@plpde/domain";
 import type { Prisma } from "@plpde/database";
 import { DatabaseService } from "../../database/database.module.js";
 import {
+  BulkAssignLeadsDto,
+  BulkChangeLeadStageDto,
   ChangeLeadStageDto,
   CreateLeadDto,
   LeadDuplicateCheckDto,
@@ -31,6 +34,36 @@ const leadInclude = {
     include: { user: { select: { id: true, name: true, email: true, avatarUrl: true, jobTitle: true } } }
   }
 } satisfies Prisma.LeadInclude;
+
+const requiredFieldLabels: Record<string, string> = {
+  name: "Lead name",
+  clientId: "Client",
+  typeKey: "Lead type",
+  sourceKey: "Lead source",
+  assignees: "Assignee",
+  contactId: "Client contact",
+  siteId: "Client site",
+  description: "Description",
+  designObjectives: "Design objectives",
+  dueDate: "Due date",
+  timelineStart: "Timeline start",
+  timelineEnd: "Timeline end",
+  scopeIn: "Scope in",
+  scopeOut: "Scope out",
+  standards: "Applicable standards",
+  priority: "Priority"
+};
+
+function missingRequiredFields(requiredFields: string[], values: Record<string, unknown>) {
+  return requiredFields
+    .filter((field) => {
+      const value = values[field];
+      if (Array.isArray(value)) return value.length === 0;
+      if (typeof value === "string") return value.trim().length === 0;
+      return value === null || value === undefined;
+    })
+    .map((field) => requiredFieldLabels[field] ?? field);
+}
 
 function completeness(lead: {
   clientId: string | null;
@@ -224,6 +257,20 @@ export class LeadsService {
         throw new BadRequestException("Every assignee must be an active team member.");
       }
 
+      const missingFields = missingRequiredFields(type.requiredFields, {
+        ...input,
+        clientId: client.id,
+        typeKey: type.key,
+        sourceKey: source.key,
+        assignees: input.assignees
+      });
+      if (missingFields.length) {
+        throw new BadRequestException({
+          message: `Complete the configured required fields for ${type.label}.`,
+          missing: missingFields
+        });
+      }
+
       if (input.contactId) {
         const contact = await tx.contact.findFirst({
           where: { id: input.contactId, clientId: client.id, archivedAt: null }
@@ -403,6 +450,23 @@ export class LeadsService {
         : null;
       if (input.sourceKey && !source) throw new BadRequestException("Select an active lead source.");
 
+      const effectiveType = type ?? (before.typeId
+        ? await tx.leadTypeDefinition.findUnique({ where: { id: before.typeId } })
+        : null);
+      if (effectiveType) {
+        const missingFields = missingRequiredFields(effectiveType.requiredFields, {
+          ...before,
+          ...input,
+          typeKey: effectiveType.key
+        });
+        if (missingFields.length) {
+          throw new BadRequestException({
+            message: `Complete the configured required fields for ${effectiveType.label}.`,
+            missing: missingFields
+          });
+        }
+      }
+
       const result = await tx.lead.updateMany({
         where: { id, version: input.version, archivedAt: null },
         data: {
@@ -457,6 +521,12 @@ export class LeadsService {
       const actor = await resolveActor(tx, actorId);
       const lead = await tx.lead.findFirst({ where: { id, archivedAt: null } });
       if (!lead) throw new NotFoundException("Lead not found.");
+      if (lead.version !== input.version) {
+        throw new ConflictException({
+          message: "Someone else changed this lead's assignments. Reload the lead before saving.",
+          currentVersion: lead.version
+        });
+      }
 
       const users = await tx.user.findMany({
         where: { id: { in: [...uniqueIds] }, status: "ACTIVE", archivedAt: null },
@@ -531,10 +601,13 @@ export class LeadsService {
         }
       }
 
-      await tx.lead.update({
-        where: { id },
+      const leadUpdate = await tx.lead.updateMany({
+        where: { id, version: input.version, archivedAt: null },
         data: { updatedById: actor, version: { increment: 1 } }
       });
+      if (leadUpdate.count !== 1) {
+        throw new ConflictException("Someone else changed this lead's assignments. Reload the lead before saving.");
+      }
       await writeAudit(tx, {
         actorId: actor,
         action: "lead.assignees.replaced",
@@ -558,6 +631,12 @@ export class LeadsService {
         }
       });
       if (!lead) throw new NotFoundException("Lead not found.");
+      if (lead.version !== input.version) {
+        throw new ConflictException({
+          message: "Someone else changed this lead's stage. Reload the lead before changing it.",
+          currentVersion: lead.version
+        });
+      }
 
       const target = await tx.stageDefinition.findFirst({
         where: { key: input.stageKey, isActive: true, archivedAt: null }
@@ -626,8 +705,8 @@ export class LeadsService {
         });
       }
 
-      await tx.lead.update({
-        where: { id },
+      const stageUpdate = await tx.lead.updateMany({
+        where: { id, version: input.version, archivedAt: null },
         data: {
           stageId: target.id,
           ...(target.key === "stuck"
@@ -638,6 +717,9 @@ export class LeadsService {
           version: { increment: 1 }
         }
       });
+      if (stageUpdate.count !== 1) {
+        throw new ConflictException("Someone else changed this lead's stage. Reload the lead before changing it.");
+      }
       await tx.stageHistory.create({
         data: {
           leadId: id,
@@ -659,7 +741,83 @@ export class LeadsService {
     });
   }
 
-  async updateTask(leadId: string, taskId: string, input: UpdateTaskDto, actorId?: string) {
+  async bulkAssign(input: BulkAssignLeadsDto, actorId?: string) {
+    const results: Array<Record<string, unknown>> = [];
+
+    for (const item of input.items) {
+      try {
+        const current = await this.getById(item.leadId);
+        const assignees = current.assignees.map((assignment) => ({
+          userId: assignment.user.id,
+          roleOnLead: assignment.roleOnLead
+        }));
+        const existingIndex = assignees.findIndex((assignment) => assignment.userId === input.assignee.userId);
+        if (existingIndex >= 0) {
+          assignees[existingIndex] = { ...input.assignee };
+        } else {
+          assignees.push({ ...input.assignee });
+        }
+
+        const updated = await this.replaceAssignees(item.leadId, {
+          version: item.version,
+          assignees,
+          reason: input.reason ?? "Bulk assignment"
+        }, actorId);
+        results.push({ leadId: item.leadId, leadNo: updated.leadNo, status: "updated" });
+      } catch (error) {
+        results.push({ leadId: item.leadId, status: "failed", ...this.bulkFailure(error) });
+      }
+    }
+
+    return {
+      updatedCount: results.filter((result) => result.status === "updated").length,
+      failedCount: results.filter((result) => result.status === "failed").length,
+      results
+    };
+  }
+
+  async bulkChangeStage(input: BulkChangeLeadStageDto, actorId?: string) {
+    const results: Array<Record<string, unknown>> = [];
+
+    for (const item of input.items) {
+      try {
+        const updated = await this.changeStage(item.leadId, {
+          version: item.version,
+          stageKey: input.stageKey,
+          reason: input.reason,
+          stuckReason: input.stuckReason,
+          stuckOwnerId: input.stuckOwnerId,
+          lostReasonId: input.lostReasonId
+        }, actorId);
+        results.push({ leadId: item.leadId, leadNo: updated.leadNo, status: "updated" });
+      } catch (error) {
+        results.push({ leadId: item.leadId, status: "failed", ...this.bulkFailure(error) });
+      }
+    }
+
+    return {
+      updatedCount: results.filter((result) => result.status === "updated").length,
+      failedCount: results.filter((result) => result.status === "failed").length,
+      results
+    };
+  }
+
+  private bulkFailure(error: unknown): Record<string, unknown> {
+    if (!(error instanceof HttpException)) throw error;
+
+    const response = error.getResponse();
+    if (typeof response === "string") return { message: response };
+    const payload = response as Record<string, unknown>;
+    const message = Array.isArray(payload.message)
+      ? payload.message.join(" ")
+      : typeof payload.message === "string"
+        ? payload.message
+        : error.message;
+    const missing = Array.isArray(payload.missing) ? payload.missing.map(String) : undefined;
+    return { message, ...(missing?.length ? { missing } : {}) };
+  }
+
+  async updateTask(leadId: string, taskId: string, input: UpdateTaskDto, actorId?: string)
     return this.database.prisma.$transaction(async (tx) => {
       const actor = await resolveActor(tx, actorId);
       const lead = await tx.lead.findFirst({ where: { id: leadId, archivedAt: null }, select: { id: true } });

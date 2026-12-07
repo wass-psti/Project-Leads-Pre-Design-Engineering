@@ -30,6 +30,12 @@ export class UsersController {
     return this.users.list(includeDeactivated === "true");
   }
 
+  @Get("workload")
+  @ApiOperation({ summary: "Show open leads and open tasks per team member, optionally filtered by discipline" })
+  workload(@Query("discipline") discipline?: string) {
+    return this.users.workload(discipline);
+  }
+
   @Post()
   @ApiOperation({ summary: "Add a team directory record" })
   create(@Body() input: CreateUserDto, @Headers("x-actor-id") actorId?: string) {

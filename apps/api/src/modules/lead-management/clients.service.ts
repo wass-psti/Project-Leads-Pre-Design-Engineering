@@ -14,6 +14,7 @@ import {
   CreateContactDto,
   CreateSiteDto,
   ListClientsQueryDto,
+  MergeClientsDto,
   UpdateClientDto,
   UpdateContactDto,
   UpdateSiteDto
@@ -126,6 +127,7 @@ export class ClientsService {
           address: input.address?.trim() || null,
           notes: input.notes?.trim() || null,
           preferredCurrencyCode: input.preferredCurrencyCode?.toUpperCase() || null,
+          preferredLanguage: input.preferredLanguage?.trim() || null,
           createdById: actor,
           updatedById: actor
         }
@@ -240,6 +242,9 @@ export class ClientsService {
         ...(input.notes !== undefined ? { notes: input.notes?.trim() || null } : {}),
         ...(input.preferredCurrencyCode !== undefined
           ? { preferredCurrencyCode: input.preferredCurrencyCode?.toUpperCase() || null }
+          : {}),
+        ...(input.preferredLanguage !== undefined
+          ? { preferredLanguage: input.preferredLanguage?.trim() || null }
           : {}),
         updatedById: actor,
         version: { increment: 1 }
@@ -412,7 +417,8 @@ export class ClientsService {
     return this.archiveChild("site", clientId, siteId, actorId);
   }
 
-  async merge(sourceId: string, targetId: string, actorId?: string) {
+  async merge(sourceId: string, input: MergeClientsDto, actorId?: string) {
+    const targetId = input.targetClientId;
     if (sourceId === targetId) throw new BadRequestException("Choose a different client to merge into.");
 
     return this.database.prisma.$transaction(async (tx) => {
@@ -422,6 +428,13 @@ export class ClientsService {
         tx.client.findFirst({ where: { id: targetId, archivedAt: null } })
       ]);
       if (!source || !target) throw new NotFoundException("The source or target client was not found.");
+      if (source.version !== input.sourceVersion || target.version !== input.targetVersion) {
+        throw new ConflictException({
+          message: "One of these client records changed. Reload both clients before merging.",
+          sourceVersion: source.version,
+          targetVersion: target.version
+        });
+      }
 
       const [leadsMoved, contactsMoved, sitesMoved] = await Promise.all([
         tx.lead.updateMany({ where: { clientId: sourceId }, data: { clientId: targetId, version: { increment: 1 } } }),
@@ -433,21 +446,29 @@ export class ClientsService {
         .filter((value): value is string => Boolean(value?.trim()))
         .filter((value, index, values) => values.indexOf(value) === index)
         .join("\n\n");
-      await tx.client.update({
-        where: { id: targetId },
+      const targetUpdate = await tx.client.updateMany({
+        where: { id: targetId, version: input.targetVersion, archivedAt: null },
         data: {
           industry: target.industry || source.industry,
           address: target.address || source.address,
           notes: mergedNotes || null,
           preferredCurrencyCode: target.preferredCurrencyCode || source.preferredCurrencyCode,
+          preferredLanguage: target.preferredLanguage || source.preferredLanguage,
           updatedById: actor,
           version: { increment: 1 }
         }
       });
-      await tx.client.update({
-        where: { id: sourceId },
+      if (targetUpdate.count !== 1) {
+        throw new ConflictException("The target client changed during the merge. Reload both records and try again.");
+      }
+
+      const sourceUpdate = await tx.client.updateMany({
+        where: { id: sourceId, version: input.sourceVersion, archivedAt: null },
         data: { archivedAt: new Date(), updatedById: actor, version: { increment: 1 } }
       });
+      if (sourceUpdate.count !== 1) {
+        throw new ConflictException("The source client changed during the merge. Reload both records and try again.");
+      }
 
       const moved = {
         leads: leadsMoved.count,

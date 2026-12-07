@@ -278,6 +278,7 @@ model Client {
   notes                 String?
   preferredCurrencyCode String?   @db.VarChar(3)
   preferredCurrency     Currency? @relation("ClientPreferredCurrency", fields: [preferredCurrencyCode], references: [code])
+  preferredLanguage     String?   @db.VarChar(20)
   contacts              Contact[]
   sites                 Site[]
   leads                 Lead[]

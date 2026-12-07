@@ -16,6 +16,19 @@ import {
 } from "./dto.js";
 import { resolveActor, writeAudit } from "./shared.js";
 
+const supportedRequiredFields = new Set([
+  "name", "clientId", "typeKey", "sourceKey", "assignees", "contactId", "siteId",
+  "description", "designObjectives", "dueDate", "timelineStart", "timelineEnd",
+  "scopeIn", "scopeOut", "standards", "priority"
+]);
+
+function validateRequiredFields(fields: string[]) {
+  const unsupported = fields.filter((field) => !supportedRequiredFields.has(field));
+  if (unsupported.length) {
+    throw new BadRequestException(`Unsupported required field(s): ${unsupported.join(", ")}.`);
+  }
+}
+
 @Injectable()
 export class ConfigurationService {
   constructor(private readonly database: DatabaseService) {}
@@ -108,6 +121,7 @@ export class ConfigurationService {
   }
 
   async createLeadType(input: CreateLeadTypeDto, actorId?: string) {
+    validateRequiredFields(input.requiredFields);
     return this.database.prisma.$transaction(async (tx) => {
       const actor = await resolveActor(tx, actorId);
       const leadType = await tx.leadTypeDefinition.create({
@@ -131,6 +145,7 @@ export class ConfigurationService {
   }
 
   async updateLeadType(id: string, input: UpdateLeadTypeDto, actorId?: string) {
+    if (input.requiredFields) validateRequiredFields(input.requiredFields);
     return this.database.prisma.$transaction(async (tx) => {
       const actor = await resolveActor(tx, actorId);
       const before = await tx.leadTypeDefinition.findFirst({ where: { id, archivedAt: null } });

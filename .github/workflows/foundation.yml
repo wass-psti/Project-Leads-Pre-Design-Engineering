@@ -1,4 +1,4 @@
-name: CP-PL-PDE-01A Foundation
+name: CP-PL-PDE-01B Client and Lead Management
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cp-pl-pde-01a-${{ github.ref }}
+  group: cp-pl-pde-01b-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

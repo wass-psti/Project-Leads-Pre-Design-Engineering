@@ -12,6 +12,8 @@ import {
 } from "@nestjs/common";
 import { ApiHeader, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import {
+  BulkAssignLeadsDto,
+  BulkChangeLeadStageDto,
   ChangeLeadStageDto,
   CreateLeadDto,
   LeadDuplicateCheckDto,
@@ -38,6 +40,18 @@ export class LeadsController {
   @ApiOperation({ summary: "Find likely duplicate leads for a client at 90 percent similarity" })
   checkDuplicates(@Body() input: LeadDuplicateCheckDto) {
     return this.leads.checkDuplicates(input);
+  }
+
+  @Post("bulk/assign")
+  @ApiOperation({ summary: "Add an assignee to multiple leads while preserving each assignment history" })
+  bulkAssign(@Body() input: BulkAssignLeadsDto, @Headers("x-actor-id") actorId?: string) {
+    return this.leads.bulkAssign(input, actorId);
+  }
+
+  @Post("bulk/stage")
+  @ApiOperation({ summary: "Change multiple lead stages using the same server-side gates as individual changes" })
+  bulkChangeStage(@Body() input: BulkChangeLeadStageDto, @Headers("x-actor-id") actorId?: string) {
+    return this.leads.bulkChangeStage(input, actorId);
   }
 
   @Post()

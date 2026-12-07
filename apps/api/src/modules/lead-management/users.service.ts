@@ -39,6 +39,101 @@ export class UsersService {
     });
   }
 
+  async workload(discipline?: string) {
+    const users = await this.database.prisma.user.findMany({
+      where: { status: "ACTIVE", archivedAt: null },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        jobTitle: true,
+        disciplineTags: true,
+        role: { select: { key: true, name: true } }
+      }
+    });
+    const disciplines = [...new Set(users.flatMap((user) => user.disciplineTags))].sort();
+    const selectedUsers = discipline
+      ? users.filter((user) => user.disciplineTags.includes(discipline))
+      : users;
+    const userIds = selectedUsers.map((user) => user.id);
+
+    if (!userIds.length) return { disciplines, items: [] };
+
+    const [assignments, tasks] = await Promise.all([
+      this.database.prisma.leadAssignee.findMany({
+        where: { userId: { in: userIds }, archivedAt: null },
+        select: {
+          userId: true,
+          lead: {
+            select: {
+              id: true,
+              leadNo: true,
+              name: true,
+              archivedAt: true,
+              stage: { select: { key: true, label: true } }
+            }
+          }
+        }
+      }),
+      this.database.prisma.task.findMany({
+        where: {
+          assignedToId: { in: userIds },
+          archivedAt: null,
+          status: { notIn: ["DONE", "CANCELLED"] }
+        },
+        orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          dueDate: true,
+          assignedToId: true,
+          lead: {
+            select: {
+              id: true,
+              leadNo: true,
+              name: true,
+              archivedAt: true
+            }
+          }
+        }
+      })
+    ]);
+
+    const leadsByUser = new Map<string, Array<Record<string, unknown>>>();
+    for (const assignment of assignments) {
+      const lead = assignment.lead;
+      if (!lead || lead.archivedAt || ["lost", "handed_over"].includes(lead.stage.key)) continue;
+      const current = leadsByUser.get(assignment.userId) ?? [];
+      current.push({ id: lead.id, leadNo: lead.leadNo, name: lead.name, stage: lead.stage });
+      leadsByUser.set(assignment.userId, current);
+    }
+
+    const tasksByUser = new Map<string, Array<Record<string, unknown>>>();
+    for (const task of tasks) {
+      if (!task.assignedToId || task.lead.archivedAt) continue;
+      const current = tasksByUser.get(task.assignedToId) ?? [];
+      current.push({
+        id: task.id,
+        title: task.title,
+        status: task.status,
+        dueDate: task.dueDate,
+        lead: { id: task.lead.id, leadNo: task.lead.leadNo, name: task.lead.name }
+      });
+      tasksByUser.set(task.assignedToId, current);
+    }
+
+    return {
+      disciplines,
+      items: selectedUsers.map((user) => {
+        const openLeads = leadsByUser.get(user.id) ?? [];
+        const openTasks = tasksByUser.get(user.id) ?? [];
+        return { ...user, openLeadCount: openLeads.length, openTaskCount: openTasks.length, openLeads, openTasks };
+      })
+    };
+  }
+
   async create(input: CreateUserDto, actorId?: string) {
     return this.database.prisma.$transaction(async (tx) => {
       const actor = await resolveActor(tx, actorId);

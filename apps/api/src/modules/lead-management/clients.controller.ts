@@ -22,6 +22,7 @@ import {
   CreateContactDto,
   CreateSiteDto,
   ListClientsQueryDto,
+  MergeClientsDto,
   UpdateClientDto,
   UpdateContactDto,
   UpdateSiteDto
@@ -133,9 +134,9 @@ export class ClientsController {
   @ApiOperation({ summary: "Merge a duplicate client into a selected target client" })
   merge(
     @Param("sourceId", ParseUUIDPipe) sourceId: string,
-    @Body("targetClientId", ParseUUIDPipe) targetClientId: string,
+    @Body() input: MergeClientsDto,
     @Headers("x-actor-id") actorId?: string
   ) {
-    return this.clients.merge(sourceId, targetClientId, actorId);
+    return this.clients.merge(sourceId, input, actorId);
   }
 }

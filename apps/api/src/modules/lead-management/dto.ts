@@ -69,6 +69,12 @@ export class CreateClientDto {
   @IsString()
   @MaxLength(3)
   preferredCurrencyCode?: string;
+
+  @ApiPropertyOptional({ example: "en-PH" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  preferredLanguage?: string;
 }
 
 export class UpdateClientDto {
@@ -105,6 +111,12 @@ export class UpdateClientDto {
   @IsString()
   @MaxLength(3)
   preferredCurrencyCode?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  preferredLanguage?: string | null;
 }
 
 export class ClientDuplicateCheckDto {
@@ -118,6 +130,22 @@ export class ClientDuplicateCheckDto {
   @IsOptional()
   @IsUUID()
   excludeClientId?: string;
+}
+
+export class MergeClientsDto {
+  @ApiProperty()
+  @IsUUID()
+  targetClientId!: string;
+
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  sourceVersion!: number;
+
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  targetVersion!: number;
 }
 
 export class CreateContactDto {
@@ -453,6 +481,11 @@ export class LeadListQueryDto extends PaginationQueryDto {
 }
 
 export class ReplaceLeadAssigneesDto {
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  version!: number;
+
   @ApiProperty({ type: [LeadAssigneeInputDto] })
   @IsArray()
   @ArrayMinSize(1)
@@ -466,7 +499,76 @@ export class ReplaceLeadAssigneesDto {
   reason?: string;
 }
 
+export class BulkLeadVersionDto {
+  @ApiProperty()
+  @IsUUID()
+  leadId!: string;
+
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  version!: number;
+}
+
+export class BulkAssignLeadsDto {
+  @ApiProperty({ type: [BulkLeadVersionDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => BulkLeadVersionDto)
+  items!: BulkLeadVersionDto[];
+
+  @ApiProperty({ type: LeadAssigneeInputDto })
+  @ValidateNested()
+  @Type(() => LeadAssigneeInputDto)
+  assignee!: LeadAssigneeInputDto;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  reason?: string;
+}
+
+export class BulkChangeLeadStageDto {
+  @ApiProperty({ type: [BulkLeadVersionDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => BulkLeadVersionDto)
+  items!: BulkLeadVersionDto[];
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  stageKey!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  reason?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  stuckReason?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  stuckOwnerId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  lostReasonId?: string;
+}
+
 export class ChangeLeadStageDto {
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  version!: number;
+
   @ApiProperty()
   @IsString()
   @IsNotEmpty()

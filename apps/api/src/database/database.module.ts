@@ -1,4 +1,5 @@
-import { Global, Injectable, Module, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { Global, Injectable, Module } from "@nestjs/common";
+import type { OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { createPrismaClient } from "@plpde/database";
 
 @Injectable()
