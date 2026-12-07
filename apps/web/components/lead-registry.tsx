@@ -6,7 +6,7 @@ import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Columns3, List, Pl
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ApiError, apiFetch } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 
 type ViewMode = "table" | "kanban" | "calendar" | "timeline";
 type LeadType = { id: string; key: string; label: string; requiredFields: string[] };

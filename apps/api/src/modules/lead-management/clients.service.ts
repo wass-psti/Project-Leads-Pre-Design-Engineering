@@ -399,9 +399,12 @@ export class ClientsService {
       const result = await tx.site.updateMany({
         where: { id: siteId, clientId, version: input.version, archivedAt: null },
         data: {
-          name: input.name.trim(), address: input.address.trim(),
-          latitude: input.latitude ?? null, longitude: input.longitude ?? null,
-          updatedById: actor, version: { increment: 1 }
+          name: input.name.trim(),
+          address: input.address.trim(),
+          ...(input.latitude !== undefined ? { latitude: input.latitude } : {}),
+          ...(input.longitude !== undefined ? { longitude: input.longitude } : {}),
+          updatedById: actor,
+          version: { increment: 1 }
         }
       });
       if (!result.count) throw new ConflictException("Someone else changed this site. Reload it before saving.");

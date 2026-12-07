@@ -152,6 +152,8 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
       address: "Mandaue City, Cebu, Philippines"
     }, actorId);
     expect(updatedSite.status).toBe(200);
+    expect(Number(record(updatedSite.body).latitude)).toBeCloseTo(10.3236);
+    expect(Number(record(updatedSite.body).longitude)).toBeCloseTo(123.9223);
 
     const updatedContact = await send(
       baseUrl,

@@ -81,9 +81,50 @@ jobs:
           fi
           echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  quality:
+  refresh-openapi:
     needs: [inspect, bootstrap]
-    if: ${{ always() && needs.inspect.result == 'success' && (needs.bootstrap.result == 'success' || needs.bootstrap.result == 'skipped') }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.inspect.result == 'success' && (needs.bootstrap.result == 'success' || needs.bootstrap.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/plpde?schema=public
+    outputs:
+      commit_sha: ${{ steps.commit.outputs.commit_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.bootstrap.outputs.commit_sha || github.sha }}
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Validate schema and generate database client
+        run: |
+          pnpm db:validate
+          pnpm db:generate
+      - name: Generate OpenAPI 3.1 document
+        run: pnpm api:openapi
+      - name: Commit generated OpenAPI document when it changes
+        id: commit
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/api/openapi.generated.json
+          if git diff --cached --quiet; then
+            echo "OpenAPI document is already current."
+          else
+            git commit -m "docs(api): refresh generated OpenAPI contract [skip ci]"
+            git push origin HEAD:main
+          fi
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  quality:
+    needs: [inspect, bootstrap, refresh-openapi]
+    if: ${{ always() && needs.inspect.result == 'success' && (needs.bootstrap.result == 'success' || needs.bootstrap.result == 'skipped') && (needs.refresh-openapi.result == 'success' || needs.refresh-openapi.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -111,7 +152,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.bootstrap.outputs.commit_sha || github.sha }}
+          ref: ${{ needs.refresh-openapi.outputs.commit_sha || needs.bootstrap.outputs.commit_sha || github.sha }}
       - uses: pnpm/setup@v2
         with:
           install: false
