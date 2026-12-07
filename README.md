@@ -51,7 +51,7 @@ Set `DATABASE_URL` using `.env.example` before database commands. Never commit a
 
 ## Database
 
-The initial migration is generated from the reviewed Prisma schema by the repository bootstrap workflow, committed to `main`, then replayed against a clean PostgreSQL 16 CI database. The workflow checks that the migrated database and Prisma schema agree.
+The initial migration is generated from the reviewed Prisma schema by `.github/workflows/foundation.yml`, committed to `main`, then replayed against a clean PostgreSQL 16 CI database. The configuration seed is idempotent and preserves existing setting values. The workflow checks that the migrated database and Prisma schema agree.
 
 ## Requirements
 

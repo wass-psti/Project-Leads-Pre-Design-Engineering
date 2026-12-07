@@ -6,7 +6,7 @@ The database package uses Prisma ORM 7.10.1, the ESM-first `prisma-client` gener
 
 ## Initial migration
 
-The first main-branch CI run:
+The first main-branch CI run in `.github/workflows/foundation.yml`:
 
 1. Resolves and commits `pnpm-lock.yaml`.
 2. Generates `20261207000000_initial/migration.sql` from `prisma/schema.prisma` using `prisma migrate diff --from-empty --to-schema`.

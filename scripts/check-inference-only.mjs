@@ -1,23 +1,43 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const workspaceRoots = ["apps", "packages"];
-const sourceExtensions = new Set([".ts", ".tsx", ".js", ".mjs"]);
+const workspaceRoots = ["apps", "packages", ".github/workflows"];
+const sourceExtensions = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs", ".py", ".sh", ".yml", ".yaml"]);
 const forbiddenPackages = [
-  /^tensorflow(?:-.*)?$/i,
-  /^@tensorflow\//i,
-  /^torch$/i,
-  /^pytorch$/i,
-  /^transformers$/i,
-  /^@huggingface\//i,
-  /^onnxruntime-training$/i,
-  /^keras$/i,
-  /^xgboost$/i,
-  /^lightgbm$/i,
-  /^brain\.js$/i,
-  /^synaptic$/i
+  "tensorflow",
+  "@tensorflow/tfjs",
+  "@tensorflow/tfjs-node",
+  "torch",
+  "pytorch",
+  "transformers",
+  "@huggingface/transformers",
+  "onnxruntime-training",
+  "keras",
+  "xgboost",
+  "lightgbm",
+  "brain.js",
+  "synaptic",
+  "mlpack",
+  "scikit-learn",
+  "jax",
+  "jaxlib",
+  "flax",
+  "optax",
+  "pytorch-lightning",
+  "lightning",
+  "accelerate",
+  "trl",
+  "peft",
+  "bitsandbytes"
 ];
-const forbiddenExecution = /(?:gradientDescent|backpropagation|fineTuneModel|retrainModel|trainModel|optimizer\.step\s*\()/i;
+
+const forbiddenExecutionPatterns = [
+  /\b(?:gradient[_-]?descent|backprop(?:agation)?|fine[_-]?tune|retrain(?:ing)?|train[_-]?model)\b/i,
+  /\b(?:optimizer|optimiser)\s*\.\s*(?:step|minimize|minimise)\s*\(/i,
+  /\b(?:loss|objective)\s*\.\s*backward\s*\(/i,
+  /\b(?:model|network)\s*\.\s*(?:fit|train)\s*\(/i,
+  /\b(?:torch|tensorflow|keras)\s*\.\s*(?:optim|optimizers)\b/i
+];
 
 async function walk(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -41,9 +61,14 @@ const manifestPaths = ["package.json"];
 const sourcePaths = [];
 
 for (const root of workspaceRoots) {
-  const paths = await walk(root);
-  manifestPaths.push(...paths.filter((path) => path.endsWith("package.json")));
-  sourcePaths.push(...paths.filter((path) => sourceExtensions.has(path.slice(path.lastIndexOf(".")).toLowerCase())));
+  try {
+    const paths = await walk(root);
+    manifestPaths.push(...paths.filter((path) => path.endsWith("package.json")));
+    sourcePaths.push(...paths.filter((path) => sourceExtensions.has(path.slice(path.lastIndexOf(".")).toLowerCase())));
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") continue;
+    throw error;
+  }
 }
 
 const failures = [];
@@ -53,17 +78,18 @@ for (const path of manifestPaths) {
   const dependencies = {
     ...manifest.dependencies,
     ...manifest.devDependencies,
-    ...manifest.optionalDependencies
+    ...manifest.optionalDependencies,
+    ...manifest.peerDependencies
   };
 
   for (const name of Object.keys(dependencies)) {
-    if (forbiddenPackages.some((pattern) => pattern.test(name))) {
-      failures.push(`${path}: prohibited training-related dependency ${name}`);
+    if (forbiddenPackages.includes(name)) {
+      failures.push(`${path}: prohibited training-capable dependency ${name}`);
     }
   }
 
   for (const [scriptName, command] of Object.entries(manifest.scripts ?? {})) {
-    if (forbiddenExecution.test(`${scriptName} ${command}`)) {
+    if (forbiddenExecutionPatterns.some((pattern) => pattern.test(`${scriptName} ${command}`))) {
       failures.push(`${path}: prohibited training-related script ${scriptName}`);
     }
   }
@@ -71,11 +97,27 @@ for (const path of manifestPaths) {
 
 for (const path of sourcePaths) {
   const content = await readFile(path, "utf8");
-  if (forbiddenExecution.test(content)) {
-    failures.push(`${path}: prohibited training or optimizer execution identifier`);
+  if (forbiddenExecutionPatterns.some((pattern) => pattern.test(content))) {
+    failures.push(`${path}: prohibited training or optimizer execution pattern`);
+  }
+  if (/(?:gradient[-_]descent|backprop(?:agation)?|fine[-_]tune|retrain|train[-_]model)/i.test(path)) {
+    failures.push(`${path}: prohibited training-related source path`);
+  }
+}
+
+try {
+  const lockfile = await readFile("pnpm-lock.yaml", "utf8");
+  for (const name of forbiddenPackages) {
+    if (lockfile.includes(name) || lockfile.includes(name.replace("/", "+"))) {
+      failures.push(`pnpm-lock.yaml: prohibited training-capable dependency ${name}`);
+    }
+  }
+} catch (error) {
+  if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) {
+    throw error;
   }
 }
 
 if (failures.length > 0) throw new Error(failures.join("\n"));
 
-console.log("Inference-only check passed: no prohibited model-training dependencies, scripts or execution identifiers found.");
+console.log("Inference-only check passed: no prohibited training dependencies, scripts or execution patterns found.");

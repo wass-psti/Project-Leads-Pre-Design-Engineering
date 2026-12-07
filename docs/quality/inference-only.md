@@ -4,4 +4,4 @@ This application is a deterministic business workflow system. It does not requir
 
 The repository must not add or execute gradient descent, backpropagation, model training, retraining, fine-tuning, optimizer updates or model-weight mutation. No model-training dependency or training worker is included.
 
-The CI check inspects workspace dependency names, package scripts and application source files for known training or optimizer entry points. It is a guardrail against accidental introduction; code review remains part of acceptance.
+The automated check inspects workspace manifests, the pnpm lockfile, application source, and GitHub Actions workflow files for known training-capable dependencies and prohibited execution patterns. It is a guardrail against accidental introduction; code review remains part of acceptance.

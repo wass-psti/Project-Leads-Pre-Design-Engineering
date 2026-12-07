@@ -7,10 +7,10 @@
 | M3 — Components | `components.json`, shadcn/ui-compatible Button/Card, Lucide React | Web build and lint |
 | M4 — Backend | NestJS modules, health endpoint and OpenAPI 3.1 generator | API build and OpenAPI generation |
 | M5 — Database | `packages/database/prisma/schema.prisma` | Prisma schema validation and client generation |
-| M6 — Migrations | Generated baseline migration committed by bootstrap workflow | Fresh PostgreSQL replay and drift check |
-| M7 — Configuration | `prisma/seed.ts` | Seed counts and database integration tests |
+| M6 — Migrations | Generated baseline migration committed by bootstrap workflow | Fresh PostgreSQL 16 replay, repeat deploy and drift check |
+| M7 — Configuration | `prisma/seed.ts` | Idempotent seed counts, global settings and role matrix tests |
 | M8 — Financial foundation | `packages/domain/src/pricing.ts` | Decimal pricing and FX golden tests |
-| M9 — Data integrity | Foreign keys, unique indexes and version columns | PostgreSQL integration tests |
+| M9 — Data integrity | Foreign keys, unique indexes and version columns | PostgreSQL FK, uniqueness and concurrent optimistic-version tests |
 | M10 — Quality | GitHub Actions workflow | Typecheck, lint, tests and production build |
 | M11 — Inference-only | No model training dependencies or training scripts | `pnpm check:inference-only` |
 | M12 — Documentation | `docs/architecture`, `docs/api`, `docs/database` | Documentation committed with source |
