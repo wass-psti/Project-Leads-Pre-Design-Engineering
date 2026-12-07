@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   BarChart3,
   Building2,
@@ -14,19 +17,29 @@ import {
   Workflow
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { apiFetch } from "@/lib/api";
 
 type NavigationItem = {
   label: string;
   href: string;
   icon: LucideIcon;
-  active?: boolean;
+  disabled?: boolean;
+};
+
+type DirectoryUser = {
+  id: string;
+  name: string;
+  email: string;
+  status: string;
+  role: { name: string };
 };
 
 const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
   {
     label: "Workspace",
     items: [
-      { label: "Home", href: "/", icon: Home, active: true },
+      { label: "Home", href: "/", icon: Home },
       { label: "Pipeline", href: "/pipeline", icon: Workflow },
       { label: "All leads", href: "/leads", icon: ClipboardList },
       { label: "Clients", href: "/clients", icon: Building2 }
@@ -35,19 +48,62 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
   {
     label: "Commercial",
     items: [
-      { label: "Product catalog", href: "/catalog", icon: Package },
-      { label: "Suppliers", href: "/suppliers", icon: Truck },
-      { label: "Supplier RFQs", href: "/rfqs", icon: ClipboardCheck },
-      { label: "Quotes", href: "/quotes", icon: FileText }
+      { label: "Product catalog", href: "/catalog", icon: Package, disabled: true },
+      { label: "Suppliers", href: "/suppliers", icon: Truck, disabled: true },
+      { label: "Supplier RFQs", href: "/rfqs", icon: ClipboardCheck, disabled: true },
+      { label: "Quotes", href: "/quotes", icon: FileText, disabled: true }
     ]
   },
-  { label: "Delivery", items: [{ label: "Projects", href: "/projects", icon: FolderKanban }] },
-  { label: "Insights", items: [{ label: "Dashboards", href: "/dashboards", icon: BarChart3 }] },
-  { label: "People", items: [{ label: "Team workload", href: "/workload", icon: Users }] },
-  { label: "Administration", items: [{ label: "Settings", href: "/settings", icon: Settings }] }
+  { label: "Delivery", items: [{ label: "Projects", href: "/projects", icon: FolderKanban, disabled: true }] },
+  { label: "Insights", items: [{ label: "Dashboards", href: "/dashboards", icon: BarChart3, disabled: true }] },
+  {
+    label: "People",
+    items: [
+      { label: "Team directory", href: "/settings/users", icon: Users },
+      { label: "Team workload", href: "/workload", icon: Users, disabled: true }
+    ]
+  },
+  { label: "Administration", items: [{ label: "Settings", href: "/settings/lead-types", icon: Settings }] }
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const [users, setUsers] = useState<DirectoryUser[]>([]);
+  const [operatorId, setOperatorId] = useState("");
+
+  const refreshUsers = useCallback(async () => {
+    try {
+      const directory = await apiFetch<DirectoryUser[]>("/users");
+      setUsers(directory);
+      const savedId = window.localStorage.getItem("plpde.operatorId") ?? "";
+      const stillActive = directory.some((user) => user.id === savedId);
+      if (savedId && stillActive) {
+        setOperatorId(savedId);
+      } else if (!savedId && directory.length === 1) {
+        setOperatorId(directory[0].id);
+        window.localStorage.setItem("plpde.operatorId", directory[0].id);
+      } else if (savedId && !stillActive) {
+        setOperatorId("");
+        window.localStorage.removeItem("plpde.operatorId");
+      }
+    } catch {
+      setUsers([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshUsers();
+    const handleDirectoryUpdate = () => void refreshUsers();
+    window.addEventListener("plpde:users-updated", handleDirectoryUpdate);
+    return () => window.removeEventListener("plpde:users-updated", handleDirectoryUpdate);
+  }, [refreshUsers]);
+
+  function changeOperator(nextId: string) {
+    setOperatorId(nextId);
+    if (nextId) window.localStorage.setItem("plpde.operatorId", nextId);
+    else window.localStorage.removeItem("plpde.operatorId");
+  }
+
   return (
     <div className="app-frame">
       <aside className="sidebar" aria-label="Primary navigation">
@@ -67,30 +123,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="nav-group-label">{group.label}</div>
               {group.items.map((item) => {
                 const Icon = item.icon;
-                if (item.active) {
+                const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
+                if (item.disabled) {
                   return (
-                    <Link
-                      aria-current="page"
-                      className="nav-item nav-item-active"
-                      href={item.href}
+                    <span
+                      aria-disabled="true"
+                      className="nav-item nav-item-disabled"
                       key={item.label}
+                      title="Available in a later implementation milestone"
                     >
                       <Icon aria-hidden="true" size={17} strokeWidth={1.8} />
                       <span>{item.label}</span>
-                    </Link>
+                    </span>
                   );
                 }
 
                 return (
-                  <span
-                    aria-disabled="true"
-                    className="nav-item nav-item-disabled"
+                  <Link
+                    aria-current={active ? "page" : undefined}
+                    className={active ? "nav-item nav-item-active" : "nav-item"}
+                    href={item.href}
                     key={item.label}
-                    title="Available in a later implementation milestone"
                   >
                     <Icon aria-hidden="true" size={17} strokeWidth={1.8} />
                     <span>{item.label}</span>
-                  </span>
+                  </Link>
                 );
               })}
             </div>
@@ -104,9 +161,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             Work management <span className="mx-2 text-line">/</span>
             <span className="font-medium text-ink">Project Leads</span>
           </div>
-          <span className="rounded-full border border-line bg-panel px-3 py-1 text-xs font-medium text-muted">
-            Foundation
-          </span>
+          <label className="operator-select">
+            <span>Working as</span>
+            <select
+              aria-label="Current operator for audit attribution"
+              value={operatorId}
+              onChange={(event) => changeOperator(event.target.value)}
+            >
+              <option value="">Not selected</option>
+              {users.map((user) => (
+                <option key={user.id} value={user.id}>{user.name} · {user.role.name}</option>
+              ))}
+            </select>
+          </label>
         </header>
         <main className="page-content">{children}</main>
       </div>
