@@ -20,7 +20,7 @@ export function productIdentity(brand: string | null, partNo: string) {
   return normalizedBrand + separator + normalizedPart;
 }
 
-const productInclude = { unit: { select: { code: true, label: true } }, category: { select: { id: true, label: true } }, defaultSupplier: { select: { id: true, name: true, status: true } } } satisfies Prisma.ProductInclude;
+const productInclude = { unit: { select: { code: true, label: true } }, category: { select: { id: true, label: true } }, defaultSupplier: { select: { id: true, name: true, status: true } }, datasheetFile: { select: { originalName: true, status: true, scannedAt: true, archivedAt: true } } } satisfies Prisma.ProductInclude;
 type Product = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
 const supplierInclude = { contacts: { where: { archivedAt: null }, orderBy: { name: "asc" as const } } } satisfies Prisma.SupplierInclude;
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
@@ -29,7 +29,7 @@ function productProjection(product: Product, commercial: boolean) {
     id: product.id, partNo: product.partNo, description: product.description, brand: product.brand,
     categoryId: product.categoryId, category: product.category, unit: product.unit, defaultSupplierId: product.defaultSupplierId,
     defaultSupplier: product.defaultSupplier, version: product.version, isActive: product.isActive,
-    datasheetFileId: product.datasheetFileId, archivedAt: product.archivedAt,
+    datasheetFileId: product.datasheetFileId, datasheetName: product.datasheetFile?.status==="READY"&&product.datasheetFile.scannedAt&&!product.datasheetFile.archivedAt?product.datasheetFile.originalName:null, archivedAt: product.archivedAt,
     ...(commercial ? { listBuyingPrice: product.listBuyingPrice?.toString() ?? null, currencyCode: product.currencyCode } : {})
   };
 }

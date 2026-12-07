@@ -2325,6 +2325,78 @@
           "Supplier RFQs"
         ]
       }
+    },
+    "/api/v1/products/{id}/datasheets": {
+      "get": {
+        "operationId": "DatasheetController_list",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Product datasheets"
+        ]
+      }
+    },
+    "/api/v1/products/{id}/datasheets/{version}": {
+      "post": {
+        "operationId": "DatasheetController_upload",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Product datasheets"
+        ]
+      }
+    },
+    "/api/v1/products/{id}/datasheets/{attachmentId}/download": {
+      "get": {
+        "operationId": "DatasheetController_download",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Product datasheets"
+        ]
+      }
     }
   },
   "info": {

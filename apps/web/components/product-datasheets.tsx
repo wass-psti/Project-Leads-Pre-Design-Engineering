@@ -1,0 +1,14 @@
+"use client";
+import { useEffect,useState,type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { apiFetch } from "@/lib/api";
+type Datasheet={id:string;filename:string;fileVersion:number;sizeBytes:number;current:boolean};
+export function ProductDatasheets({id,version,onUploaded}:{id:string;version:number;onUploaded:()=>Promise<void>}){
+ const endpoint="/products/"+id+"/datasheets";
+ const [rows,setRows]=useState<Datasheet[]>([]),[file,setFile]=useState<File|null>(null),[links,setLinks]=useState<Record<string,string>>({}),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ useEffect(()=>{let active=true;void apiFetch<Datasheet[]>(endpoint).then(value=>{if(active)setRows(value);}).catch(reason=>{if(active)setError(String(reason.message??reason));});return()=>{active=false;};},[endpoint,version]);
+ async function upload(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!file)return;const form=event.currentTarget;setBusy(true);setError("");setNotice("");try{const body=new FormData();body.append("datasheet",file);await apiFetch(endpoint+"/"+version,{method:"POST",body});await onUploaded();form.reset();setFile(null);setNotice("Datasheet uploaded and scanned.");}catch(reason){setError(reason instanceof Error?reason.message:"Upload failed.");}finally{setBusy(false);}}
+ async function link(id:string){try{const result=await apiFetch<{url:string}>(endpoint+"/"+id+"/download");setLinks(value=>({...value,[id]:result.url}));}catch(reason){setError(reason instanceof Error?reason.message:"Could not prepare download.");}}
+ return <Card className="p-4 space-y-3"><h2 className="font-semibold">Product datasheets</h2><p className="text-xs text-muted">PDF up to 5 MiB. Each upload creates a new scanned version.</p>{error&&<p role="alert" className="text-danger">{error}</p>}{notice&&<p role="status" className="text-success">{notice}</p>}<form aria-label="Upload product datasheet" className="flex flex-wrap items-end gap-2" onSubmit={upload}><label><span className="field-label">Choose datasheet</span><input type="file" accept="application/pdf" required disabled={busy} onChange={event=>setFile(event.target.files?.[0]??null)}/></label><Button type="submit" disabled={busy||!file}>Upload datasheet</Button></form>{rows.map(row=><div key={row.id} className="flex flex-wrap gap-2 items-center border-t border-line pt-2"><p className="flex-1 text-sm">{row.filename} · v{row.fileVersion}{row.current?" · Current":""} · {row.sizeBytes} bytes</p><Button size="sm" type="button" variant="secondary" onClick={()=>void link(row.id)}>Get datasheet link</Button>{links[row.id]&&<a className="table-link" href={links[row.id]} download rel="noreferrer">Download {row.filename}</a>}</div>)}</Card>;
+}

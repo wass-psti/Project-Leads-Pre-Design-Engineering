@@ -7,5 +7,5 @@ import { SitePhotosService } from "./site-photos.service.js";
 import { SitePhotoStorage } from "./site-photo-storage.js";
 import { PhotoScanner } from "./photo-scanner.js";
 
-@Module({ controllers: [EngineeringController, SitePhotosController], providers: [EngineeringService, SitePhotosService, SitePhotoStorage, PhotoScanner] })
+@Module({ controllers: [EngineeringController, SitePhotosController], providers: [EngineeringService, SitePhotosService, SitePhotoStorage, PhotoScanner], exports: [SitePhotoStorage, PhotoScanner] })
 export class EngineeringModule {}
