@@ -83,7 +83,7 @@ jobs:
 
   refresh-openapi:
     needs: [inspect, bootstrap]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.inspect.result == 'success' && (needs.bootstrap.result == 'success' || needs.bootstrap.result == 'skipped') }}
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.inspect.result == 'success' && (needs.bootstrap.result == 'success' || needs.bootstrap.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
