@@ -2612,6 +2612,30 @@
         ]
       }
     },
+    "/api/v1/leads/{leadId}/quotes/{id}/document/{format}": {
+      "get": {
+        "operationId": "QuoteController_document",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
+    },
     "/api/v1/leads/{leadId}/quotes/tax-rules": {
       "post": {
         "operationId": "QuoteController_configureTax",

@@ -32,6 +32,10 @@ export class QuoteController {
  revise(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("id",ParseUUIDPipe) id:string,@Body() input:QuoteDraftDto,@Headers("x-actor-id") actorId?:string){
   return this.quotes.create(leadId,input,actorId,id);
  }
+ @Get(":id/document/:format")
+ document(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("id",ParseUUIDPipe) id:string,@Param("format") format:string,@Headers("x-actor-id") actorId?:string){
+  return this.quotes.document(leadId,id,format,actorId);
+ }
  @Post("tax-rules")
  configureTax(@Param("leadId",ParseUUIDPipe) leadId:string,@Body() input:QuoteTaxDto,@Headers("x-actor-id") actorId?:string){
   return this.quotes.configureTax(leadId,input,actorId);

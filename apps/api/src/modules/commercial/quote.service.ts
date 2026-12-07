@@ -6,6 +6,8 @@ import { writeAudit } from "../lead-management/shared.js";
 import { BoqService } from "./boq.service.js";
 import { decimalText } from "./boq-helpers.js";
 import type { QuoteDraftDto, QuoteTaxDto, QuoteUpdateDto } from "./quote.dto.js";
+import { renderQuotation } from "./quote-document.js";
+import type { CustomerContent } from "./quote-document.js";
 
 const json=(value:unknown)=>JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 const include={lines:{where:{archivedAt:null},orderBy:{id:"asc" as const}}} satisfies Prisma.QuoteInclude;
@@ -150,6 +152,14 @@ export class QuoteService {
       await writeAudit(tx,{actorId:access.actor,action:"quote.draft.updated",entityType:"quote",entityId:id,diff:{version:input.version+1,leadVersion:result.lead.version}});
       return {leadVersion:result.lead.version,quote:projection(await this.get(tx,leadId,id),true)};
     },{timeout:15000});
+  }
+  async document(leadId:string,id:string,format:string,actorId?:string){
+    const tx=this.database.prisma;await this.boq.access(tx,actorId);
+    const row=await this.get(tx,leadId,id);
+    if(!row.customerSnapshot)throw new NotFoundException("Original customer quotation content is unavailable.");
+    if(row.sentAt)throw new ConflictException("Issued quotations must be retrieved from their original stored documents.");
+    const file=await renderQuotation(row.quoteNo+"-R"+row.revision,row.customerSnapshot as unknown as CustomerContent,format);
+    return {filename:file.filename,mimeType:file.mimeType,contentBase64:file.bytes.toString("base64")};
   }
   async configureTax(leadId:string,input:QuoteTaxDto,actorId?:string){
     return this.database.prisma.$transaction(async tx=>{
