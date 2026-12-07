@@ -1,0 +1,159 @@
+name: CP-PL-PDE-01A Foundation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cp-pl-pde-01a-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    outputs:
+      needs_bootstrap: ${{ steps.state.outputs.needs_bootstrap }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: state
+        shell: bash
+        run: |
+          if [[ -s pnpm-lock.yaml && -s packages/database/prisma/migrations/20261207000000_initial/migration.sql && -s docs/api/openapi.generated.json ]]; then
+            echo "needs_bootstrap=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_bootstrap=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  bootstrap:
+    needs: inspect
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.inspect.outputs.needs_bootstrap == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      commit_sha: ${{ steps.commit.outputs.commit_sha }}
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/plpde?schema=public
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+          run_install: false
+      - name: Install workspace dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Validate schema and generate Prisma client
+        run: |
+          pnpm db:validate
+          pnpm db:generate
+      - name: Generate initial PostgreSQL migration
+        working-directory: packages/database
+        run: |
+          mkdir -p prisma/migrations/20261207000000_initial
+          pnpm exec prisma migrate diff \
+            --from-empty \
+            --to-schema prisma/schema.prisma \
+            --script \
+            --config prisma7.config.ts \
+            > prisma/migrations/20261207000000_initial/migration.sql
+          test -s prisma/migrations/20261207000000_initial/migration.sql
+      - name: Generate OpenAPI 3.1 document
+        run: pnpm api:openapi
+      - name: Commit generated baseline artifacts to main
+        id: commit
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml packages/database/prisma/migrations/20261207000000_initial/migration.sql docs/api/openapi.generated.json
+          if git diff --cached --quiet; then
+            echo "No generated baseline changes to commit."
+          else
+            git commit -m "chore(database): add generated baseline migration and lockfile"
+            git push origin HEAD:main
+          fi
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  quality:
+    needs: [inspect, bootstrap]
+    if: ${{ always() && needs.inspect.result == 'success' && (needs.bootstrap.result == 'success' || needs.bootstrap.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: plpde
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d plpde"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      CI: "true"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/plpde?schema=public
+      API_PORT: "4000"
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.bootstrap.outputs.commit_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+          run_install: false
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Validate and generate database client
+        run: |
+          pnpm db:validate
+          pnpm db:generate
+      - name: Replay migrations on fresh PostgreSQL
+        run: |
+          pnpm db:migrate:deploy
+          pnpm db:migrate:status
+          pnpm db:migrate:deploy
+      - name: Seed configuration twice to verify idempotency
+        run: |
+          pnpm db:seed
+          pnpm db:seed
+      - name: Verify database schema has no drift
+        run: pnpm db:check
+      - name: Generate and verify OpenAPI 3.1
+        run: |
+          pnpm api:openapi
+          node --input-type=module -e 'import fs from "node:fs"; const api = JSON.parse(fs.readFileSync("docs/api/openapi.generated.json", "utf8")); if (api.openapi !== "3.1.0" || !api.paths?.["/api/v1/health"] || !api.components?.schemas?.HealthResponseDto) process.exit(1);'
+          git diff --exit-code -- docs/api/openapi.generated.json
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Unit and PostgreSQL integration tests
+        run: pnpm test
+      - name: Production builds
+        run: pnpm build
+      - name: Verify inference-only execution
+        run: pnpm check:inference-only
+      - name: Check patch formatting
+        run: git diff --check
