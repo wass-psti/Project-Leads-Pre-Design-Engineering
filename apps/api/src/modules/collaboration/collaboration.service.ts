@@ -140,6 +140,7 @@ export class CollaborationService {
    const data={...fields,completedAt:input.status==="DONE"?before?.completedAt??new Date():null,updatedById:actor};
    let taskId:string;
    if(before){
+    if(version===undefined)throw new BadRequestException("Task version is required.");
     const result=await tx.task.updateMany({where:{id:before.id,leadId,version,archivedAt:null},data:{...data,version:{increment:1}}});
     if(!result.count)throw new ConflictException("Task changed. Reload.");
     taskId=before.id;

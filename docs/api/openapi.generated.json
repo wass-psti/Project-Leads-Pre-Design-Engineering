@@ -3445,6 +3445,54 @@
           "Lead timeline"
         ]
       }
+    },
+    "/api/v1/collaboration/knowledge": {
+      "get": {
+        "operationId": "KnowledgeController_list",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Knowledge and templates"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/templates/{kind}": {
+      "get": {
+        "operationId": "KnowledgeController_template",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Knowledge and templates"
+        ]
+      }
     }
   },
   "info": {

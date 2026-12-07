@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   Bell,
+  BookOpen,
   Building2,
   ClipboardCheck,
   ClipboardList,
@@ -43,7 +44,8 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
       { label: "Home", href: "/", icon: Home },
       { label: "Pipeline", href: "/pipeline", icon: Workflow },
       { label: "All leads", href: "/leads", icon: ClipboardList },
-      { label: "Clients", href: "/clients", icon: Building2 }
+      { label: "Clients", href: "/clients", icon: Building2 },
+      { label: "Knowledge base", href: "/knowledge", icon: BookOpen }
     ]
   },
   {

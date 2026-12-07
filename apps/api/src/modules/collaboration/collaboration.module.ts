@@ -7,5 +7,7 @@ import { DocumentLibraryService } from "./document-library.service.js";
 import { TimelineController } from "./timeline.controller.js";
 import { TimelineService } from "./timeline.service.js";
 import { CollaborationScheduler } from "./collaboration-scheduler.js";
-@Module({imports:[EngineeringModule],controllers:[CollaborationController,DocumentLibraryController,TimelineController],providers:[CollaborationService,DocumentLibraryService,TimelineService,CollaborationScheduler]})
+import { KnowledgeController } from "./knowledge.controller.js";
+import { KnowledgeService } from "./knowledge.service.js";
+@Module({imports:[EngineeringModule],controllers:[CollaborationController,DocumentLibraryController,TimelineController,KnowledgeController],providers:[CollaborationService,DocumentLibraryService,TimelineService,CollaborationScheduler,KnowledgeService]})
 export class CollaborationModule {}

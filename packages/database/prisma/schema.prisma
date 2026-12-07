@@ -1039,6 +1039,7 @@ model StoredFile {
   mimeType            String           @db.VarChar(160)
   sizeBytes           BigInt
   checksum            String?          @db.VarChar(128)
+  extractedText       String?
   uploadedById        String?          @db.Uuid
   status              FileStatus       @default(UPLOADED)
   scannedAt           DateTime?        @db.Timestamptz(3)

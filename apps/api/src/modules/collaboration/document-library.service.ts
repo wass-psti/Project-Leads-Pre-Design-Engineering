@@ -6,16 +6,17 @@ import { resolveActor,writeAudit } from "../lead-management/shared.js";
 import { PhotoScanner } from "../engineering/photo-scanner.js";
 import { SitePhotoStorage } from "../engineering/site-photo-storage.js";
 import type { PhotoUpload } from "../engineering/site-photos.service.js";
+import { extractDocumentText } from "./document-text.js";
 
 export const documentLimit=5*1024*1024;
 const kinds=["DATASHEET","DRAWING","QUOTATION","PHOTO","CORRESPONDENCE","OTHER"] as const;
 type AttachmentKind=typeof kinds[number];
 const types=["lead","client","supplier","product","post"] as const;
 type Owner=typeof types[number];
-const include={file:{select:{id:true,originalName:true,mimeType:true,sizeBytes:true,checksum:true,scannedAt:true,storageKey:true}}} satisfies Prisma.AttachmentInclude;
+const include={file:{select:{id:true,originalName:true,mimeType:true,sizeBytes:true,checksum:true,scannedAt:true,storageKey:true,extractedText:true}}} satisfies Prisma.AttachmentInclude;
 type Row=Prisma.AttachmentGetPayload<{include:typeof include}>;
 function metadata(row:Row){
- return {id:row.id,fileId:row.fileId,category:row.kind,filename:row.file.originalName,mimeType:row.file.mimeType,sizeBytes:Number(row.file.sizeBytes),checksum:row.file.checksum,scannedAt:row.file.scannedAt,fileVersion:row.fileVersion,createdAt:row.createdAt};
+ return {id:row.id,fileId:row.fileId,category:row.kind,filename:row.file.originalName,mimeType:row.file.mimeType,sizeBytes:Number(row.file.sizeBytes),checksum:row.file.checksum,scannedAt:row.file.scannedAt,fileVersion:row.fileVersion,createdAt:row.createdAt,contentIndexed:row.file.extractedText!==null};
 }
 function validate(file?:PhotoUpload){
  if(!file||!Buffer.isBuffer(file.buffer)||file.size!==file.buffer.length||file.size<8||file.size>documentLimit)throw new BadRequestException("Select a supported file up to 5 MiB.");
@@ -39,15 +40,17 @@ export class DocumentLibraryService{
   return "library_"+type;
  }
  private where(ownerType:string,ownerId:string){return {ownerType,ownerId,archivedAt:null,file:{status:"READY" as const,archivedAt:null,scannedAt:{not:null}}};}
- async list(type:string,id:string,actorId?:string){
+ async list(type:string,id:string,actorId?:string,query?:string){
   const tx=this.database.prisma;await resolveActor(tx,actorId);const ownerType=await this.owner(tx,type,id);
   const rows=await tx.attachment.findMany({where:this.where(ownerType,id),include,orderBy:[{fileVersion:"desc"},{createdAt:"desc"}]});
-  return rows.map(metadata);
+  const search=query?.normalize("NFC").toLocaleLowerCase().trim()??"";
+  return rows.filter(row=>!search||(row.file.originalName+" "+row.kind+" "+(row.file.extractedText??"")).normalize("NFC").toLocaleLowerCase().includes(search)).map(metadata);
  }
  async upload(type:string,id:string,kind:string,expectedVersion:number,file:PhotoUpload|undefined,actorId?:string){
   if(!kinds.includes(kind as AttachmentKind)||!Number.isInteger(expectedVersion)||expectedVersion<0)throw new BadRequestException("Invalid category or document version.");
   const document=validate(file),tx=this.database.prisma;await resolveActor(tx,actorId);const ownerType=await this.owner(tx,type,id);
   await this.scanner.scan(document.bytes);
+  const extractedText=await extractDocumentText(document.bytes,document.mimeType);
   const key=ownerType+"/"+id+"/"+randomUUID(),scannedAt=new Date();
   try{
    await this.storage.put(key,document.bytes,document.mimeType);
@@ -58,7 +61,7 @@ export class DocumentLibraryService{
     await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${series})::bigint)::text AS locked`;
     const latest=await transaction.attachment.findFirst({where:{...this.where(ownerType,id),kind:kind as AttachmentKind,file:{originalName:document.filename,status:"READY",archivedAt:null,scannedAt:{not:null}}},orderBy:{fileVersion:"desc"}});
     if((latest?.fileVersion??0)!==expectedVersion)throw new ConflictException("Document version changed. Select the current version before uploading.");
-    const saved=await transaction.storedFile.create({data:{storageKey:key,originalName:document.filename,mimeType:document.mimeType,sizeBytes:BigInt(document.bytes.length),checksum:document.checksum,status:"READY",scannedAt,uploadedById:actor,createdById:actor,updatedById:actor}});
+    const saved=await transaction.storedFile.create({data:{storageKey:key,originalName:document.filename,mimeType:document.mimeType,sizeBytes:BigInt(document.bytes.length),checksum:document.checksum,extractedText,status:"READY",scannedAt,uploadedById:actor,createdById:actor,updatedById:actor}});
     const row=await transaction.attachment.create({data:{ownerType,ownerId:id,fileId:saved.id,kind:kind as AttachmentKind,fileVersion:expectedVersion+1,uploadedById:actor,createdById:actor,updatedById:actor},include});
     await writeAudit(transaction,{actorId:actor,action:"collaboration.document.uploaded",entityType:"attachment",entityId:row.id,diff:{ownerType,ownerId:id,fileVersion:row.fileVersion,checksum:document.checksum}});
     return metadata(row);

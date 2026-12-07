@@ -1,5 +1,6 @@
 "use client";
 import { DocumentLibrary } from "@/components/document-library";
+import { DocumentTemplates } from "@/components/document-templates";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -344,7 +345,7 @@ export default function LeadDetailPage() {
 
         {activeTab === "activity" && <ActivityWorkspace leadId={leadId} users={users} onTaskCreated={()=>void apiFetch<Task[]>("/leads/"+leadId+"/work-tasks").then(tasks=>setLead(current=>current?{...current,tasks}:current)).catch(()=>{})}/>}
         {activeTab === "timeline" && <TimelineWorkspace leadId={leadId}/>}
-        {activeTab === "documents" && <DocumentLibrary ownerType="lead" ownerId={leadId}/>}
+        {activeTab === "documents" && <div className="space-y-4"><DocumentTemplates leadId={leadId}/><DocumentLibrary ownerType="lead" ownerId={leadId}/></div>}
         {activeTab === "tasks" && <TaskWorkspace leadId={leadId} users={users} onChanged={tasks=>setLead(current=>current?{...current,tasks}:current)}/>}
         {activeTab === "history" && (
           <div className="grid gap-6 lg:grid-cols-2">
