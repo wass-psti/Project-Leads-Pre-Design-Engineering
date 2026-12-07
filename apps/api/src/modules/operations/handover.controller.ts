@@ -1,0 +1,31 @@
+import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post } from "@nestjs/common";
+import { ApiHeader, ApiTags } from "@nestjs/swagger";
+import { ChecklistCompletionDto, ProjectManagerDto, PurchaseOrderDto, UpdatePurchaseOrderDto } from "./handover.dto.js";
+import { HandoverService } from "./handover.service.js";
+
+@ApiTags("Handover")
+@ApiHeader({name:"x-actor-id",required:false,description:"Optional active team member ID used for audit attribution."})
+@Controller("leads/:leadId/handover")
+export class HandoverController {
+  constructor(private readonly handover: HandoverService) {}
+  @Get()
+  get(@Param("leadId",ParseUUIDPipe) leadId:string,@Headers("x-actor-id") actorId?:string){
+    return this.handover.get(leadId,actorId);
+  }
+  @Post("purchase-orders")
+  createOrder(@Param("leadId",ParseUUIDPipe) leadId:string,@Body() input:PurchaseOrderDto,@Headers("x-actor-id") actorId?:string){
+    return this.handover.saveOrder(leadId,input,actorId);
+  }
+  @Patch("purchase-orders/:id")
+  updateOrder(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("id",ParseUUIDPipe) id:string,@Body() input:UpdatePurchaseOrderDto,@Headers("x-actor-id") actorId?:string){
+    return this.handover.saveOrder(leadId,input,actorId,id);
+  }
+  @Patch("manager")
+  assignManager(@Param("leadId",ParseUUIDPipe) leadId:string,@Body() input:ProjectManagerDto,@Headers("x-actor-id") actorId?:string){
+    return this.handover.assignManager(leadId,input,actorId);
+  }
+  @Patch("checklist/:id")
+  completeItem(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("id",ParseUUIDPipe) id:string,@Body() input:ChecklistCompletionDto,@Headers("x-actor-id") actorId?:string){
+    return this.handover.completeItem(leadId,id,input,actorId);
+  }
+}

@@ -3493,6 +3493,126 @@
           "Knowledge and templates"
         ]
       }
+    },
+    "/api/v1/leads/{leadId}/handover": {
+      "get": {
+        "operationId": "HandoverController_get",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Handover"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/handover/purchase-orders": {
+      "post": {
+        "operationId": "HandoverController_createOrder",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Handover"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/handover/purchase-orders/{id}": {
+      "patch": {
+        "operationId": "HandoverController_updateOrder",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Handover"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/handover/manager": {
+      "patch": {
+        "operationId": "HandoverController_assignManager",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Handover"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/handover/checklist/{id}": {
+      "patch": {
+        "operationId": "HandoverController_completeItem",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Handover"
+        ]
+      }
     }
   },
   "info": {
