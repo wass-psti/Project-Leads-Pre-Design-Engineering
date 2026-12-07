@@ -3,7 +3,7 @@ import type { Prisma } from "@plpde/database";
 import { DatabaseService } from "../../database/database.module.js";
 import { resolveActor,writeAudit } from "../lead-management/shared.js";
 import { notify,notificationDefaults } from "./notifications.js";
-import type { PostDto,EditPostDto,ReactionDto,PinDto,TaskDto,EditTaskDto,NotificationPreferencesDto } from "./collaboration.dto.js";
+import type { PostDto,EditPostDto,ReactionDto,PinDto,TaskDto,NotificationPreferencesDto } from "./collaboration.dto.js";
 
 const postInclude={author:{select:{id:true,name:true}},mentions:{where:{archivedAt:null},select:{userId:true,mentionText:true}},reactions:{where:{archivedAt:null},select:{userId:true,emoji:true}}} satisfies Prisma.PostInclude;
 const taskInclude={assignedTo:{select:{id:true,name:true}}} satisfies Prisma.TaskInclude;
