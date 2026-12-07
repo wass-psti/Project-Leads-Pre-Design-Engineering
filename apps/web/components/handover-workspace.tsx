@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { DocumentLibrary } from "@/components/document-library";
 import { apiFetch } from "@/lib/api";
 
-type Order={id:string;quoteId:string|null;poNo:string;poDate:string|null;amount:string;currencyCode:string;varianceVsQuote:string|null;note:string|null;attachmentId:string|null;version:number;verifiedAt:string|null};
+type Order={id:string;quoteId:string|null;poNo:string;poDate:string|null;amount:string;currencyCode:string;varianceVsQuote:string|null;convertedAmount:string|null;note:string|null;attachmentId:string|null;version:number;verifiedAt:string|null};
 type Workspace={leadVersion:number;stageKey:string;editable:boolean;quotes:{id:string;quoteNo:string;revision:number;currencyCode:string;grandTotal:string}[];orders:Order[];
   handover:{id:string;projectManagerId:string|null;completedAt:string|null;projectCode:string|null}|null;
   checklist:{id:string;key:string;label:string;isRequired:boolean;autoCheckRule:string|null;isComplete:boolean;completedAt:string|null;completedBy:{name:string}|null;notes:string|null}[];
@@ -50,7 +50,7 @@ export function HandoverWorkspace({leadId,onChanged}:{leadId:string;onChanged:(v
       {data.stageKey!=="po_received"&&<p className="text-sm text-muted">Move the lead to PO received in Overview after recording an accepted quotation.</p>}
       {data.stageKey==="po_received"&&!data.editable&&<p className="text-sm text-muted">Handover preparation is read-only in this context.</p>}
       <Card className="space-y-3 p-4"><h3 className="font-semibold">Purchase orders</h3>
-        <div className="table-scroll"><table aria-label="Handover purchase orders" className="data-table"><thead><tr><th>PO number</th><th>Amount</th><th>Variance (quote currency)</th><th>Review</th></tr></thead><tbody>{data.orders.map(row=><tr key={row.id}><td><button type="button" className="underline" onClick={()=>{setEditing(row);setForm(formFor(data,row));}}>{row.poNo}</button></td><td>{row.currencyCode} {row.amount}</td><td>{data.quotes.find(q=>q.id===row.quoteId)?.currencyCode} {row.varianceVsQuote??"—"}</td><td>{row.verifiedAt?"Checked":"Pending"}</td></tr>)}</tbody></table></div>
+        <div className="table-scroll"><table aria-label="Handover purchase orders" className="data-table"><thead><tr><th>PO number</th><th>Amount</th><th>Converted PO</th><th>Variance (quote currency)</th><th>Review</th></tr></thead><tbody>{data.orders.map(row=><tr key={row.id}><td><button type="button" className="underline" onClick={()=>{setEditing(row);setForm(formFor(data,row));}}>{row.poNo}</button></td><td>{row.currencyCode} {row.amount}</td><td>{data.quotes.find(q=>q.id===row.quoteId)?.currencyCode} {row.convertedAmount??"—"}</td><td>{data.quotes.find(q=>q.id===row.quoteId)?.currencyCode} {row.varianceVsQuote??"—"}</td><td>{row.verifiedAt?"Checked":"Pending"}</td></tr>)}</tbody></table></div>
         {data.editable&&<form aria-label="Purchase order editor" className="grid gap-3 sm:grid-cols-2" onSubmit={event=>void save(event)}>
           <label><span className="field-label">Accepted quotation</span><select required className="form-input" value={form.quoteId} onChange={event=>change("quoteId",event.target.value)}><option value="">Choose accepted quotation</option>{data.quotes.map(row=><option value={row.id} key={row.id}>{row.quoteNo}-R{row.revision} · {row.currencyCode} {row.grandTotal}</option>)}</select></label>
           <p className="text-sm">Accepted total: {quote?quote.currencyCode+" "+quote.grandTotal:"—"}</p>
