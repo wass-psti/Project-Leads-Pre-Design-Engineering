@@ -569,6 +569,27 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
       stageKey: "quoted"
     }, actorId);
     expect(Number(record(blockedBulkStage.body).failedCount)).toBe(2);
+
+    // A partial PATCH must validate the effective persisted record, not just the DTO.
+    const partialLead = record(afterBulkStage[0].body);
+    const partialId = String(partialLead.id);
+    const partialVersion = Number(partialLead.version);
+    const clearedRequiredField = await send(baseUrl, `/leads/${partialId}`, "PATCH", {
+      version: partialVersion,
+      designObjectives: null
+    }, actorId);
+    expect(clearedRequiredField.status).toBe(400);
+
+    const partialUpdate = await send(baseUrl, `/leads/${partialId}`, "PATCH", {
+      version: partialVersion,
+      name: "Concurrent project renamed"
+    }, actorId);
+    expect(partialUpdate.status, JSON.stringify(partialUpdate.body)).toBe(200);
+    expect(record(partialUpdate.body).version).toBe(partialVersion + 1);
+    expect(record(partialUpdate.body).name).toBe("Concurrent project renamed");
+    for (const field of ["designObjectives", "scopeIn", "scopeOut", "timelineStart", "timelineEnd"]) {
+      expect(record(partialUpdate.body)[field]).toEqual(partialLead[field]);
+    }
   });
 
   it("requires reassignment before deactivation and preserves historical attribution", async () => {
