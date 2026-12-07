@@ -99,6 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setOperatorId(nextId);
     if (nextId) window.localStorage.setItem("plpde.operatorId", nextId);
     else window.localStorage.removeItem("plpde.operatorId");
+    window.dispatchEvent(new Event("plpde:operator-changed"));
   }
 
   return (
