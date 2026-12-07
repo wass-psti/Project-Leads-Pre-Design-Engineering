@@ -839,7 +839,7 @@ export class LeadsService {
     return { message, ...(missing?.length ? { missing } : {}) };
   }
 
-  async updateTask(leadId: string, taskId: string, input: UpdateTaskDto, actorId?: string)
+  async updateTask(leadId: string, taskId: string, input: UpdateTaskDto, actorId?: string) {
     return this.database.prisma.$transaction(async (tx) => {
       const actor = await resolveActor(tx, actorId);
       const lead = await tx.lead.findFirst({ where: { id: leadId, archivedAt: null }, select: { id: true } });
