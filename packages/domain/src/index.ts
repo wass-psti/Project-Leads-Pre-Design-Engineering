@@ -12,3 +12,5 @@ export type { FxRate, PricingInput, PricingResult } from "./pricing.js";
 
 export { priceBoqLine, summarizeBoq } from "./boq-pricing.js";
 export type { BoqPricingContext, BoqPrice, BoqPriceInput } from "./boq-pricing.js";
+
+export { quoteTotals } from "./quote-pricing.js";

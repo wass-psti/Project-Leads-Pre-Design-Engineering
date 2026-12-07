@@ -814,6 +814,7 @@ model Quote {
   markupPctSnapshot  Decimal      @db.Decimal(7, 4)
   fxSnapshot         Json
   taxRuleSnapshot    Json
+  customerSnapshot   Json?
   taxRateSnapshot    Decimal      @db.Decimal(7, 4)
   subtotal           Decimal      @default(0) @db.Decimal(18, 4)
   taxTotal           Decimal      @default(0) @db.Decimal(18, 4)

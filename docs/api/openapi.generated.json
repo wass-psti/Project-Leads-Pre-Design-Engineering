@@ -2493,6 +2493,148 @@
           "Product datasheets"
         ]
       }
+    },
+    "/api/v1/leads/{leadId}/quotes": {
+      "get": {
+        "operationId": "QuoteController_list",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      },
+      "post": {
+        "operationId": "QuoteController_create",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/quotes/preview": {
+      "post": {
+        "operationId": "QuoteController_preview",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/quotes/{id}": {
+      "patch": {
+        "operationId": "QuoteController_update",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/quotes/{id}/revise": {
+      "post": {
+        "operationId": "QuoteController_revise",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/quotes/tax-rules": {
+      "post": {
+        "operationId": "QuoteController_configureTax",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Quotations"
+        ]
+      }
     }
   },
   "info": {

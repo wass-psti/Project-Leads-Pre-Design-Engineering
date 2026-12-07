@@ -1,0 +1,17 @@
+# CP-PL-PDE-01F — Quotations (open)
+
+Certified baseline: 56c05a3cb33d4767cdcda431d10efa539e4a10e7 / 47795370812 (63 tests, 14 gates, 38 stages, 6 scenarios).
+
+| Requirement | Implementation / outstanding scope |
+|---|---|
+| FR-G1 | BOQ-driven draft API, terms, letterhead and customer content snapshot; PDF/DOCX and UI pending |
+| FR-G2 | Transaction-serialized annual quote numbering and revision creation; supersession on issue pending |
+| FR-G3 | Separate internal FX, markup and tax snapshots; exact customer price strings and frozen client data; issuance immutability acceptance pending |
+| FR-G4 | Draft default validity 30 days in Asia/Manila; remaining transitions and scheduler pending |
+| FR-G5 | PDF mail, delivery evidence and lead post pending |
+| FR-G6 | Optional base-currency approval threshold pending |
+| FR-G7 | Explicit customer-only structured projection; document allowlist tests pending |
+| FR-G8 | Scheduled follow-ups/contact log pending |
+| FR-G9 | Tender tracking and native attachments pending |
+
+R1 verbatim internal QuoteLine notes; showNotes controls customer snapshot. R2 global markup reused; no override. R3 dated FX via existing engine, valid zero prices distinguished from pending and missing FX. Section 8: line totals from existing decimal engine, tax rounded half-up at currency minor unit, default PHP VAT 12%, other currencies require configured tax rule (including explicit zero). R5 synthetic commercial context preserved; audit attribution is not authentication. Drafts only generated when BOQ and tax ready because QuoteLine selling fields are nonnullable; preview reports blockers without persisting fake amounts. Draft refresh is explicit; issuance must revalidate against current BOQ and pricing. One nullable customerSnapshot column preserves exact customer content without inventing historical data. No production changes.

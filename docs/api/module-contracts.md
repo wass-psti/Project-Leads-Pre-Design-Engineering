@@ -69,3 +69,7 @@ GET/POST /products; PATCH /products/{id}; POST /products/{id}/archive and /produ
 RFQ candidate: GET /rfqs/access; GET/POST /rfqs; PATCH /rfqs/{id}; GET /rfqs/{id}/document; POST /rfqs/{id}/send; PATCH /rfqs/{id}/reply; POST /rfqs/{id}/reply/preview, /reply/import, /finalize, /cancel, /apply; GET /rfqs/compare/{leadId}, /rfqs/scorecards. RFQ data and supplier price comparisons are commercial-only within the existing synthetic boundary. Email is confined to the disposable Mailpit inbox.
 
 Catalog lifecycle: PATCH /products/categories/{id}, POST /products/categories/{id}/archive, POST /suppliers/{id}/reassign-products, GET /suppliers/{id}/products/{productId}/history (commercial only). Product PDF versions: GET /products/{id}/datasheets, multipart POST /products/{id}/datasheets/{version} (field datasheet), GET /products/{id}/datasheets/{attachmentId}/download.
+
+## CP-PL-PDE-01F quotation foundation (candidate)
+
+GET/POST /leads/{leadId}/quotes; POST /preview, /{id}/revise, /tax-rules; PATCH /{id} relative to the quote workspace. Draft generation requires a fully priced BOQ and explicit effective tax rule (PHP default 12%). Quote rows store a customer-only content snapshot separately from internal FX and markup. No send endpoint yet.

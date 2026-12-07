@@ -1,4 +1,4 @@
-# CP-PL-PDE-01E — Procurement implementation (open)
+# CP-PL-PDE-01E — Procurement implementation (nonproduction certified)
 
 Baseline: 8ae2137df4b29556a99725b2d7e9d17680641f9e / 47787589212.
 
@@ -31,3 +31,7 @@ Native PDF datasheets now reuse certified object-storage and scanner adapters, S
 Expanded acceptance candidate: six RFQ/datasheet PostgreSQL integration cases and four RFQ Chromium stages; actual Mailpit inbox attachment bytes, S3 signed PDF bytes, scan rejection, source-version checks, scorecards and regression coverage. Production mail and trusted identity remain outside scope.
 
 RFQ/datasheet implementation passed 62 automated tests, 14 gates, 35 browser stages, 6 scenarios on a9b8317322bd2323822120ab114d123cef97887c / 47794517705. Final lifecycle refinements add category rename/archive, active/inactive supplier status, explicit default-product reassignment (no historical BOQ/RFQ rewrite), protected supplier price history, mixed-currency RFQ comparison and browser datasheet/mapping/ordinary-role acceptance. Final target: 63 tests, 14 gates, 38 browser stages, 6 scenarios. Production mail, trusted identity and production storage remain outside scope.
+
+## Functional closure
+
+CP-PL-PDE-01E and 01E.1 closed on 56c05a3cb33d4767cdcda431d10efa539e4a10e7 / workflow 47795370812: 63/63 tests, 14/14 gates, 38/38 Chromium stages, 6/6 scenarios. Earlier candidate notes record development history. Production authentication, live mail, scheduler activation and deployment remain outside this certification.
