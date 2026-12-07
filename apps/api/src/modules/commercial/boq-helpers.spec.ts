@@ -7,6 +7,7 @@ describe("BOQ clipboard and validation", () => {
     expect(mapClipboard("Desc\tQty\tUnit\tNote\nPart\t1\tpc\t x ", { description:0,quantity:1,unit:2,note:3 }, true)[0]?.note).toBe(" x ");
     expect(noteFlag(" x ")).toBe("LOW_INFORMATION");
     expect(noteFlag("y")).toBe("LOW_INFORMATION");
+    expect(noteFlag("z")).toBe("LOW_INFORMATION");
     expect(noteFlag("xy context")).toBe("NORMAL");
   });
   it("rejects malformed clipboard and duplicate/unknown mappings", () => {

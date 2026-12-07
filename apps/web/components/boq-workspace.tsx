@@ -27,7 +27,7 @@ export function BoqWorkspace({ leadId, onLeadChanged }: { leadId: string; onLead
   const [paste, setPaste] = useState("");
   const [mapping, setMapping] = useState<Record<string, number>>(emptyMapping);
   const [header, setHeader] = useState(true);
-  const [preview, setPreview] = useState<{ count: number; rows: { description: string; quantity: string; note: string | null; noteFlag: string }[] } | null>(null);
+  const [preview, setPreview] = useState<{ count: number; rows: { description: string; quantity: string; unit: string; note: string | null; noteFlag: string; section: string | null; modelPartNo: string | null; buyingPrice?: string | null; buyingCurrencyCode?: string | null }[] } | null>(null);
   const [source, setSource] = useState("");
   const [includePrices, setIncludePrices] = useState(false);
   const [revisions, setRevisions] = useState<Revision[]>([]);
@@ -169,7 +169,7 @@ export function BoqWorkspace({ leadId, onLeadChanged }: { leadId: string; onLead
         <div className="grid gap-2 sm:grid-cols-3">{fields.map((key)=><label key={key}><span className="field-label">{labels[key]} column</span><input className="form-input" type="number" min={1} max={80} required={required.includes(key)} value={mapping[key]===undefined?"":mapping[key]+1} onChange={(event)=>{const next={...mapping};if(event.target.value==="")delete next[key];else next[key]=Number(event.target.value)-1;setMapping(next);setPreview(null);}}/></label>)}</div>
         <Button type="submit" disabled={busy}>Preview import</Button>
       </form>
-      {preview && <div className="mt-3 space-y-2"><p className="font-medium">{preview.count} valid rows ready to import</p><div className="max-h-60 overflow-auto text-sm">{preview.rows.map((row,index)=><p key={index}>{row.description} · {row.quantity} · {row.note ?? ""}{row.noteFlag==="LOW_INFORMATION"?" · Low-information note":""}</p>)}</div><Button type="button" disabled={busy} onClick={()=>void perform("/import","POST",{text:paste,mapping,hasHeader:header,version:workspace.version},"BOQ rows imported.",()=>setPaste(""))}>Commit import</Button></div>}
+      {preview && <div className="mt-3 space-y-2"><p className="font-medium">{preview.count} valid rows ready to import</p><div className="max-h-60 overflow-auto text-sm">{preview.rows.map((row,index)=><p key={index}>{row.section || "Unassigned section"} · {row.description} · {row.modelPartNo || "No part number"} · {row.quantity} {row.unit} · {row.note ?? ""}{row.noteFlag==="LOW_INFORMATION"?" · Low-information note":""}{workspace.commercial ? " · " + money(row.buyingCurrencyCode ?? "",row.buyingPrice) : ""}</p>)}</div><Button type="button" disabled={busy} onClick={()=>void perform("/import","POST",{text:paste,mapping,hasHeader:header,version:workspace.version},"BOQ rows imported.",()=>setPaste(""))}>Commit import</Button></div>}
     </Card>
     <Card className="p-4">
       <h3 className="mb-3 font-semibold">Clone from another lead</h3>

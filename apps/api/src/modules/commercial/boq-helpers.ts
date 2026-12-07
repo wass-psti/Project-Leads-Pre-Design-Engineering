@@ -14,7 +14,7 @@ export function decimalText(value: string, field: string, allowZero: boolean, in
 }
 
 export function noteFlag(note: string | null): "LOW_INFORMATION" | "NORMAL" {
-  return note !== null && /^[xy]$/i.test(note.trim()) ? "LOW_INFORMATION" : "NORMAL";
+  return note !== null && Array.from(note.trim()).length === 1 ? "LOW_INFORMATION" : "NORMAL";
 }
 
 // Excel clipboard TSV supports quoted cells, embedded tabs/newlines and doubled quotes.

@@ -265,7 +265,9 @@ export class BoqService {
       await this.lead(tx, id);
       const access = await this.access(tx, actorId);
       const rows = await this.importRows(tx, input, access);
-      return { count: rows.length, rows: rows.map((row) => ({ description: row.description, quantity: row.quantity, unitId: row.unitId, note: row.note, noteFlag: row.noteFlag, section: row.section, modelPartNo: row.modelPartNo, ...(access.commercial ? { buyingPrice: row.buyingPrice, buyingCurrencyCode: row.buyingCurrencyCode } : {}) })) };
+      const units = await tx.unit.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.unitId))] } }, select: { id: true, code: true } });
+      const codes = new Map(units.map((unit) => [unit.id, unit.code]));
+      return { count: rows.length, rows: rows.map((row) => ({ description: row.description, quantity: row.quantity, unit: codes.get(row.unitId), note: row.note, noteFlag: row.noteFlag, section: row.section, modelPartNo: row.modelPartNo, ...(access.commercial ? { buyingPrice: row.buyingPrice, buyingCurrencyCode: row.buyingCurrencyCode } : {}) })) };
     });
   }
 
@@ -284,10 +286,11 @@ export class BoqService {
     return this.mutate(id, input.version, actorId, "clone", async (tx, access, dates) => {
       if (id === input.sourceLeadId) throw new BadRequestException("Choose a different source lead.");
       if (input.includePrices && !access.commercial) throw new ForbiddenException("Price cloning requires the commercial costing context.");
-      await this.lead(tx, input.sourceLeadId);
+      const sourceLead = await this.lead(tx, input.sourceLeadId);
       const source = await this.lines(tx, input.sourceLeadId);
       if (!source.length) throw new BadRequestException("The source BOQ has no active lines.");
       const sourceDates = await this.latestDates(tx, input.sourceLeadId);
+      if ((await this.lead(tx, input.sourceLeadId)).version !== sourceLead.version) throw new ConflictException("Source BOQ changed. Reload and clone again.");
       const start = await this.nextPosition(tx, id);
       for (const [index, line] of source.entries()) {
         const copied = await tx.boqLine.create({ data: { leadId: id, position: start + index, description: line.description, section: line.section, modelPartNo: line.modelPartNo,
@@ -316,8 +319,11 @@ export class BoqService {
       if (fromCurrencyCode === toCurrencyCode || await tx.currency.count({ where: { code: { in: [fromCurrencyCode, toCurrencyCode] }, isActive: true, archivedAt: null } }) !== 2) throw new BadRequestException("Select two different active currencies.");
       const rate = decimalText(input.rate, "FX rate", false, 10, 10);
       const effectiveDate = new Date(input.effectiveDate.slice(0, 10) + "T00:00:00Z");
-      if (await tx.fxRate.findUnique({ where: { fromCurrencyCode_toCurrencyCode_effectiveDate: { fromCurrencyCode, toCurrencyCode, effectiveDate } } })) throw new ConflictException("A rate already exists for this pair and date.");
-      const row = await tx.fxRate.create({ data: { fromCurrencyCode, toCurrencyCode, effectiveDate, rate, source: input.source.trim(), enteredById: access.actor, createdById: access.actor, updatedById: access.actor } });
+      if (!input.source.trim()) throw new BadRequestException("Enter the FX rate source.");
+      const key = { fromCurrencyCode, toCurrencyCode, effectiveDate };
+      const created = await tx.fxRate.createMany({ data: [{ ...key, rate, source: input.source.trim(), enteredById: access.actor, createdById: access.actor, updatedById: access.actor }], skipDuplicates: true });
+      if (created.count !== 1) throw new ConflictException("A rate already exists for this pair and date.");
+      const row = await tx.fxRate.findUniqueOrThrow({ where: { fromCurrencyCode_toCurrencyCode_effectiveDate: key } });
       await writeAudit(tx, { actorId: access.actor, action: "boq.fx.created", entityType: "fx_rate", entityId: row.id, diff: asJson(row) });
       return (await this.workspace(tx, id, access)).response;
     });
@@ -331,8 +337,10 @@ export class BoqService {
       const value = input.key === "markup_pct" ? Number(decimalText(input.value, "Markup", true, 3, 4)) : Number(decimalText(input.value, "Price age", false, 4, 1));
       if (input.key === "boq_stale_price_days" && (!Number.isInteger(value) || value > 3650)) throw new BadRequestException("Price age must be 1 to 3650 days.");
       const effectiveFrom = new Date(input.effectiveDate);
-      if (await tx.setting.findUnique({ where: { key_effectiveFrom: { key: input.key, effectiveFrom } } })) throw new ConflictException("A setting already exists at that effective time.");
-      const row = await tx.setting.create({ data: { key: input.key, value, effectiveFrom, createdById: access.actor, updatedById: access.actor } });
+      const key = { key: input.key, effectiveFrom };
+      const created = await tx.setting.createMany({ data: [{ ...key, value, createdById: access.actor, updatedById: access.actor }], skipDuplicates: true });
+      if (created.count !== 1) throw new ConflictException("A setting already exists at that effective time.");
+      const row = await tx.setting.findUniqueOrThrow({ where: { key_effectiveFrom: key } });
       await writeAudit(tx, { actorId: access.actor, action: "boq.configuration.created", entityType: "setting", entityId: row.id, diff: asJson(row) });
       return (await this.workspace(tx, id, access)).response;
     });

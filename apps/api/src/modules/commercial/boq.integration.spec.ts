@@ -132,7 +132,7 @@ describe.skipIf(!enabled)("CP-PL-PDE-01D BOQ PostgreSQL acceptance", () => {
     const data = { text: 'Item\tQty\tUnit\tNote\tSection\tPrice\tCurrency\r\n"Cable\tshielded"\t2\tlenght\t"y"\tWiring\t12.5\tPHP', mapping, hasHeader: true };
     const preview = await send(endpoint + "/import/preview", "POST", data, 201);
     expect(preview.count).toBe(1);
-    expect((preview.rows as Data[])[0]).toMatchObject({ description: "Cable\tshielded", note: "y", noteFlag: "LOW_INFORMATION" });
+    expect((preview.rows as Data[])[0]).toMatchObject({ description: "Cable\tshielded", note: "y", noteFlag: "LOW_INFORMATION", unit: "length", buyingPrice: "12.5", buyingCurrencyCode: "PHP", section: "Wiring" });
     const invalid = { ...data, text: data.text + "\r\nBad row\t0\tpc\tx\tWiring\t1\tPHP", version: current.version };
     await send(endpoint + "/import", "POST", invalid, 400);
     expect(lines(await send(endpoint))).toHaveLength(lines(current).length);
@@ -169,6 +169,12 @@ describe.skipIf(!enabled)("CP-PL-PDE-01D BOQ PostgreSQL acceptance", () => {
     expect((await send(target)).staleDays).toBe(90);
     const setting = await send(target + "/configuration", "POST", { key: "boq_stale_price_days", value: "60", effectiveDate: new Date().toISOString() }, 201);
     expect(setting.staleDays).toBe(60);
+    const snapshot = await database.prisma.auditLog.findFirstOrThrow({ where: { entityType: "boq_revision", entityId: legacyId }, orderBy: { createdAt: "desc" } });
+    const old = JSON.parse(JSON.stringify(snapshot.diff)) as { lines: { priceRecordedAt: string }[] };
+    old.lines[0]!.priceRecordedAt = new Date(Date.now() - 75 * 86400000).toISOString();
+    // Seed a separate historical revision in disposable CI, not a mutation of existing audit history.
+    await database.prisma.auditLog.create({ data: { action: "boq.revision", entityType: "boq_revision", entityId: legacyId, actorId: admin, diff: old, createdAt: new Date() } });
+    expect(lines(await send(target))[0]?.stalePrice).toBe(true);
   });
 
   it("R5 omits protected fields in ordinary projections, rejects price writes, and never trusts the selector outside synthetic mode", async () => {
@@ -197,6 +203,24 @@ describe.skipIf(!enabled)("CP-PL-PDE-01D BOQ PostgreSQL acceptance", () => {
       expect(lines(view)[0]).not.toHaveProperty("buyingPrice");
       await send(endpoint + "/lines", "POST", { ...item, version: view.version, buyingPrice: "1", buyingCurrencyCode: "PHP" }, 403);
     } finally { if (value !== undefined) process.env.PLPDE_SYNTHETIC_COSTING = value; }
+  });
+
+  it("applies effective global markup without rewriting historical quote snapshots", async () => {
+    const before = await send(endpoint);
+    const original = lines(before).find((line) => line.description === item.description)!;
+    const effectiveDate = new Date().toISOString();
+    const data = { key: "markup_pct", value: "40", effectiveDate };
+    await send(endpoint + "/configuration", "POST", data, 403, sales);
+    const changed = await send(endpoint + "/configuration", "POST", data, 201);
+    expect(changed.markupPct).toBe("40");
+    expect(lines(changed).find((line) => line.id === original.id)?.sellingTotal).toBe("280.00");
+    await send(endpoint + "/configuration", "POST", data, 409);
+    await send(endpoint + "/lines", "POST", { ...item, version: changed.version, markupPct: "5" }, 400);
+    const quote = await database.prisma.quote.findUniqueOrThrow({ where: { id: quoteId } });
+    expect(quote.markupPctSnapshot.toString()).toBe("35");
+    expect(quote.grandTotal.toString()).toBe("270");
+    const restored = await send(endpoint + "/configuration", "POST", { ...data, value: "35", effectiveDate: new Date().toISOString() }, 201);
+    expect(restored.markupPct).toBe("35");
   });
 
   it("serializes concurrent writes and keeps template sections and issued quotes intact", async () => {
