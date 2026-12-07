@@ -27,7 +27,10 @@ describe.skipIf(!integrationEnabled)("PostgreSQL foundation", () => {
         select: { key: true, label: true, requiresStuckReason: true, requiresLostReason: true },
         orderBy: { sortOrder: "asc" }
       }),
-      db.leadTypeDefinition.findMany({ select: { key: true }, orderBy: { sortOrder: "asc" } }),
+      db.leadTypeDefinition.findMany({
+        select: { key: true, requiredFields: true, defaultChecklist: true },
+        orderBy: { sortOrder: "asc" }
+      }),
       db.currency.findMany({ select: { id: true, code: true, isBase: true, minorUnit: true }, orderBy: { code: "asc" } }),
       db.lostReason.findMany({ select: { key: true }, orderBy: { key: "asc" } })
     ]);
