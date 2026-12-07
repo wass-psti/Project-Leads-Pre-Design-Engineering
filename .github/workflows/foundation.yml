@@ -149,3 +149,29 @@ jobs:
         run: pnpm check:inference-only
       - name: Check patch formatting
         run: git diff --check
+      - name: Install Chromium for functional acceptance
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Real browser functional acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm --filter @plpde/api start > /tmp/plpde-api.log 2>&1 &
+          api_pid=$!
+          pnpm --filter @plpde/web start > /tmp/plpde-web.log 2>&1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true; cat /tmp/plpde-api.log /tmp/plpde-web.log' EXIT
+          for endpoint in http://localhost:4000/api/v1/health http://localhost:3000; do
+            ready=false
+            for attempt in $(seq 1 60); do
+              if curl --fail --silent --output /dev/null "$endpoint"; then
+                ready=true
+                break
+              fi
+              sleep 2
+            done
+            if [[ "$ready" != true ]]; then
+              echo "Service failed readiness: $endpoint"
+              exit 1
+            fi
+          done
+          pnpm exec playwright test tests/browser/lead-workflow.spec.mjs --workers=1 --reporter=list
