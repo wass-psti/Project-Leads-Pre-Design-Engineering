@@ -155,6 +155,7 @@ jobs:
         run: |
           bash scripts/start-ci-photo-services.sh
           bash scripts/start-ci-rfq-mailbox.sh
+          if ! command -v pdftotext >/dev/null; then sudo apt-get update && sudo apt-get install -y poppler-utils; fi
           pnpm test
       - name: Production builds
         run: pnpm build
