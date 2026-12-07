@@ -23,7 +23,7 @@ function textArray(value: Prisma.JsonValue | null): string[] {
 
 function nonempty(value: unknown): boolean {
   if (typeof value === "string") return Boolean(value.trim());
-  if (Array.isArray(value)) return value.length > 0;
+  if (Array.isArray(value)) return value.some(nonempty);
   if (value && typeof value === "object") return Object.values(value).some(nonempty);
   return typeof value === "number";
 }

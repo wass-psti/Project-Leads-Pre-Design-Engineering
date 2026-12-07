@@ -29,7 +29,7 @@ scripts/               Repository quality checks
 
 CP-PL-PDE-01A established the repository, application shells, module boundaries, shared contracts, the 55-model database foundation, configuration seeds and deterministic pricing foundation.
 
-CP-PL-PDE-01B implements client/contact/site management, duplicate checks, configurable lead intake, lead registry views and filters, saved views, bulk actions, pipeline gates, assignment history and team workload. BOQ, quotes, suppliers, engineering and handover remain subsequent functional modules.
+CP-PL-PDE-01B implements client/contact/site management, duplicate checks, configurable lead intake, lead registry views and filters, saved views, bulk actions, pipeline gates, assignment history and team workload. CP-PL-PDE-01C adds the lead engineering workspace, discipline templates, engineering register, site visit records and design deliverable review. Native photo uploads and mandatory technical-review gating remain open scope items. BOQ, quotes, suppliers and handover remain subsequent functional modules.
 
 ## Commands
 

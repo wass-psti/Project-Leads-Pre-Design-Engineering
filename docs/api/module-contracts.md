@@ -18,11 +18,21 @@ The API is versioned under /api/v1. CP-PL-PDE-01B implements the first complete 
 | Saved views | GET/POST /users/{id}/saved-views | FR-A4 |
 | Workload | GET /users/workload?discipline={tag} | FR-D2 |
 
+## CP-PL-PDE-01C candidate endpoints
+
+| Resource | Endpoints |
+|---|---|
+| Workspace | GET /leads/{leadId}/engineering |
+| Brief | PATCH /leads/{leadId}/engineering/brief |
+| Discipline template | POST /leads/{leadId}/engineering/template |
+| Register | POST /leads/{leadId}/engineering/register; PATCH /leads/{leadId}/engineering/register/{id} |
+| Site visits | POST /leads/{leadId}/engineering/site-visits; PATCH /leads/{leadId}/engineering/site-visits/{id} |
+| Deliverables | POST /leads/{leadId}/engineering/deliverables; PATCH /leads/{leadId}/engineering/deliverables/{id} |
+
 ## Later module boundaries
 
 | Module | Planned resource group | Source requirements |
 |---|---|---|
-| E — Engineering | /leads/{id}/engineering, /assumptions, /risks, /questions | FR-E1–E6 |
 | F — BOQ | /leads/{id}/boq-lines | FR-F1–F9, R1–R3 |
 | G — Quotes | /leads/{id}/quotes, /quotes/{id} | FR-G1–G9 |
 | H — Activity | /leads/{id}/posts, /posts/{id} | FR-H1–H6 |

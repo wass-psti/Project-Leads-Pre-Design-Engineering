@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, IsUrl, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsDefined, IsIn, IsInt, IsOptional, IsString, IsUUID, IsUrl, Max, MaxLength, Min, ValidateNested } from "class-validator";
 
 export class VersionDto {
   @IsInt() @Min(1) version!: number;
@@ -15,7 +15,7 @@ export class IoCountsDto {
 export class EngineeringBriefDto extends VersionDto {
   @IsString() @MaxLength(10000) standards!: string;
   @IsString() @MaxLength(10000) siteConditions!: string;
-  @ValidateNested() @Type(() => IoCountsDto) ioCounts!: IoCountsDto;
+  @IsDefined() @ValidateNested() @Type(() => IoCountsDto) ioCounts!: IoCountsDto;
   @IsArray() @ArrayMaxSize(40) @IsString({ each: true }) @MaxLength(120, { each: true }) protocols!: string[];
   @IsString() @MaxLength(10000) powerRatings!: string;
   @IsString() @MaxLength(10000) environment!: string;
