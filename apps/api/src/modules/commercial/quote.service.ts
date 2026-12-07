@@ -5,20 +5,16 @@ import { DatabaseService } from "../../database/database.module.js";
 import { writeAudit } from "../lead-management/shared.js";
 import { BoqService } from "./boq.service.js";
 import { decimalText } from "./boq-helpers.js";
-import type { QuoteActionDto, QuoteDecisionDto, QuoteDraftDto, QuotePolicyDto, QuoteSendDto, QuoteTaxDto, QuoteUpdateDto } from "./quote.dto.js";
+import type { QuoteActionDto, QuoteDecisionDto, QuoteDraftDto, QuoteFollowUpDto, QuotePolicyDto, QuoteSendDto, QuoteTaxDto, QuoteUpdateDto } from "./quote.dto.js";
 import { renderQuotation } from "./quote-document.js";
 import type { CustomerContent } from "./quote-document.js";
 import { QuoteDelivery } from "./quote-delivery.js";
 import type { StagedQuoteFiles } from "./quote-delivery.js";
+import { manilaDay as day } from "./quote-scheduler.js";
 
 const json=(value:unknown)=>JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 const include={lines:{where:{archivedAt:null},orderBy:{id:"asc" as const}}} satisfies Prisma.QuoteInclude;
 type Quote=Prisma.QuoteGetPayload<{include:typeof include}>;
-function day(date:Date){
-  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
-  const value=(type:string)=>parts.find(part=>part.type===type)?.value;
-  return value("year")+"-"+value("month")+"-"+value("day");
-}
 const dateOnly=(text:string)=>new Date(text.slice(0,10)+"T00:00:00Z");
 function canonical(value:unknown):string{
  if(Array.isArray(value))return "["+value.map(canonical).join(",")+"]";
@@ -96,7 +92,10 @@ export class QuoteService {
       const rows=await tx.quote.findMany({where:{leadId,archivedAt:null},include,orderBy:[{quoteNo:"asc"},{revision:"desc"}]});
       const contacts=access.commercial&&lead.clientId?await tx.contact.findMany({where:{clientId:lead.clientId,archivedAt:null,email:{not:null}},select:{id:true,name:true,email:true,isPrimary:true},orderBy:[{isPrimary:"desc"},{name:"asc"}]}):[];
       const policy=access.commercial?await this.policy(tx):null;
-      return {commercial:access.commercial,admin:access.admin,leadVersion:lead.version,contacts,policy,quotes:rows.map(row=>projection(row,access.commercial))};
+      const followUps=await tx.quoteFollowUp.findMany({where:{leadId,archivedAt:null},orderBy:{scheduledAt:"asc"},select:{id:true,quoteId:true,version:true,status:true,scheduledAt:true,completedAt:true,notes:true,assignedTo:{select:{name:true}}}});
+      const reminders=await tx.auditLog.findMany({where:{entityType:"quote_follow_up",entityId:{in:followUps.map(row=>row.id)},action:"quote.followup.reminded",archivedAt:null},select:{entityId:true,createdAt:true}});
+      const reminded=new Map(reminders.map(row=>[row.entityId,row.createdAt]));
+      return {commercial:access.commercial,admin:access.admin,leadVersion:lead.version,contacts,policy,quotes:rows.map(row=>projection(row,access.commercial)),followUps:followUps.map(row=>({...row,remindedAt:reminded.get(row.id)??null}))};
     },{isolationLevel:"RepeatableRead"});
   }
   async preview(leadId:string,input:QuoteDraftDto,actorId?:string){
@@ -104,8 +103,9 @@ export class QuoteService {
       await this.access(tx,actorId);
       const result=await this.calculate(tx,leadId,input);
       if(result.lead.version!==input.leadVersion)throw new ConflictException("Lead or BOQ changed. Reload before preparing quotation.");
+      const policy=await this.policy(tx,result.context.calculationDate);
       return {ready:result.blockers.length===0,blockers:result.blockers,customerSnapshot:result.customer,
-        commercial:{costTotal:result.totals.costTotal,marginTotal:result.totals.marginTotal,marginPct:result.totals.marginPct,markupPct:result.context.globalMarkupPct}};
+        commercial:{costTotal:result.totals.costTotal,marginTotal:result.totals.marginTotal,marginPct:result.totals.marginPct,markupPct:result.context.globalMarkupPct,marginFloorPct:policy.marginFloorPct,marginWarning:Number(result.totals.sellingTotal)>0&&Number(result.totals.marginPct)<Number(policy.marginFloorPct)}};
     },{isolationLevel:"RepeatableRead"});
   }
   private async claimLead(tx:Prisma.TransactionClient,id:string,version:number,actor:string|null){
@@ -199,6 +199,7 @@ export class QuoteService {
     const result=await this.calculate(tx,row.leadId,input);
     const fields=this.fields(result,input,actor);
     if(canonical(result.customer)!==canonical(row.customerSnapshot)||row.markupPctSnapshot.toString()!==fields.markupPctSnapshot||!row.costTotal?.eq(fields.costTotal)||!row.marginTotal?.eq(fields.marginTotal))throw new ConflictException("BOQ, client or pricing changed. Refresh the draft before approval or issue.");
+    if(row.lines.length!==result.lines.length||result.lines.some(line=>!row.lines.some(saved=>saved.boqLineId===line.boqLineId&&saved.note===line.note)))throw new ConflictException("BOQ notes changed. Refresh the draft before issue.");
     return {result,fields,snapshot};
   }
   private async approval(tx:Prisma.TransactionClient,result:Awaited<ReturnType<QuoteService["calculate"]>>){
@@ -285,6 +286,22 @@ export class QuoteService {
       await tx.post.create({data:{leadId,authorId:actor,kind:"SYSTEM",body:"Quotation "+row.quoteNo+"-R"+row.revision+" "+input.status.toLowerCase()+".",createdById:actor,updatedById:actor}});
       await writeAudit(tx,{actorId:actor,action:"quote."+input.status.toLowerCase(),entityType:"quote",entityId:id,diff:json({status:input.status,note:input.note??null})});
       return {leadVersion:input.leadVersion+1,quote:projection(await this.get(tx,leadId,id),true)};
+    });
+  }
+  async completeFollowUp(leadId:string,id:string,input:QuoteFollowUpDto,actorId?:string){
+    return this.database.prisma.$transaction(async tx=>{
+      const access=await this.access(tx,actorId),actor=access.actor;
+      if(!actor)throw new ForbiddenException("Select an existing commercial test operator.");
+      const notes=input.notes.trim();
+      if(!notes)throw new BadRequestException("Record the customer contact outcome.");
+      await tx.$queryRaw`SELECT id FROM "leads" WHERE id=${leadId}::uuid FOR UPDATE`;
+      const row=await tx.quoteFollowUp.findFirst({where:{id,leadId,archivedAt:null,status:"SCHEDULED",quote:{status:"SENT",archivedAt:null}},include:{quote:{select:{quoteNo:true,revision:true}}}});
+      if(!row)throw new ConflictException("Follow-up unavailable or completed.");
+      const result=await tx.quoteFollowUp.updateMany({where:{id,leadId,version:input.version,status:"SCHEDULED",archivedAt:null},data:{status:"COMPLETED",completedAt:new Date(),notes,version:{increment:1},updatedById:actor}});
+      if(!result.count)throw new ConflictException("Follow-up changed. Reload.");
+      await tx.post.create({data:{leadId,authorId:actor,kind:"SYSTEM",body:"Customer contact recorded for quotation "+row.quote.quoteNo+"-R"+row.quote.revision+".",createdById:actor,updatedById:actor}});
+      await writeAudit(tx,{actorId:actor,action:"quote.followup.completed",entityType:"quote_follow_up",entityId:id,diff:{notes,quoteId:row.quoteId}});
+      return {completed:true};
     });
   }
   async configureTax(leadId:string,input:QuoteTaxDto,actorId?:string){

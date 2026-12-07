@@ -37,3 +37,8 @@ export class QuotePolicyDto {
  @IsArray() @ArrayMaxSize(12) @IsInt({each:true}) @Min(1,{each:true}) @Max(365,{each:true}) followUpDays!: number[];
  @IsString() @MaxLength(12) marginFloorPct!: string;
 }
+
+export class QuoteFollowUpDto {
+ @IsInt() @Min(1) version!: number;
+ @IsString() @MaxLength(4000) notes!: string;
+}

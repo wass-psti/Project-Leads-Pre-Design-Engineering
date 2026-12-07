@@ -1,6 +1,6 @@
 import { Body,Controller,Get,Headers,Param,ParseUUIDPipe,Patch,Post } from "@nestjs/common";
 import { ApiHeader,ApiTags } from "@nestjs/swagger";
-import { QuoteActionDto,QuoteDecisionDto,QuoteDraftDto,QuotePolicyDto,QuoteSendDto,QuoteTaxDto,QuoteUpdateDto } from "./quote.dto.js";
+import { QuoteActionDto,QuoteDecisionDto,QuoteDraftDto,QuoteFollowUpDto,QuotePolicyDto,QuoteSendDto,QuoteTaxDto,QuoteUpdateDto } from "./quote.dto.js";
 import { QuoteService } from "./quote.service.js";
 
 @ApiTags("Quotations")
@@ -68,5 +68,9 @@ export class QuoteController {
  @Post(":id/decision")
  decide(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("id",ParseUUIDPipe) id:string,@Body() input:QuoteDecisionDto,@Headers("x-actor-id") actorId?:string){
   return this.quotes.decide(leadId,id,input,actorId);
+ }
+ @Post("follow-ups/:id/complete")
+ completeFollowUp(@Param("leadId",ParseUUIDPipe)leadId:string,@Param("id",ParseUUIDPipe)id:string,@Body()input:QuoteFollowUpDto,@Headers("x-actor-id")actorId?:string){
+  return this.quotes.completeFollowUp(leadId,id,input,actorId);
  }
 }
