@@ -6,12 +6,18 @@ if [[ "${CI:-}" != true || "${S3_ENDPOINT:-}" != http://127.0.0.1:9000 || "${S3_
   exit 1
 fi
 docker run -d --name plpde-ci-s3 -p 127.0.0.1:9000:9000 \
-  -e MINIO_ROOT_USER="$S3_ACCESS_KEY_ID" -e MINIO_ROOT_PASSWORD="$S3_SECRET_ACCESS_KEY" \
-  quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z server /data
+  -e RUSTFS_ACCESS_KEY="$S3_ACCESS_KEY_ID" -e RUSTFS_SECRET_KEY="$S3_SECRET_ACCESS_KEY" \
+  -e RUSTFS_ADDRESS=":9000" -e RUSTFS_CONSOLE_ENABLE=false \
+  rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+storage_ready=false
 for attempt in $(seq 1 60); do
-  if curl -fsS http://127.0.0.1:9000/minio/health/ready >/dev/null; then break; fi
+  if curl -fsS http://127.0.0.1:9000/health >/dev/null; then storage_ready=true; break; fi
   sleep 2
 done
+if [[ "$storage_ready" != true ]]; then
+  docker logs plpde-ci-s3
+  exit 1
+fi
 curl -fsS --aws-sigv4 "aws:amz:us-east-1:s3" --user "$S3_ACCESS_KEY_ID:$S3_SECRET_ACCESS_KEY" \
   -X PUT "$S3_ENDPOINT/$S3_BUCKET"
 # Exercise the real ClamAV engine with a deterministic harmless test signature.

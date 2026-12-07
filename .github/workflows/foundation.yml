@@ -186,4 +186,4 @@ jobs:
           pnpm exec playwright test tests/browser/lead-workflow.spec.mjs tests/browser/site-photos.spec.mjs --workers=1 --reporter=list
       - name: Remove disposable photo services
         if: always()
-        run: docker rm -f plpde-ci-s3 plpde-ci-scanner 2>/dev/null || true
+        run: docker rm -fv plpde-ci-s3 plpde-ci-scanner 2>/dev/null || true
