@@ -213,7 +213,7 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
       timelineStart: "2026-12-12",
       assignees: [{ userId: actorId, roleOnLead: "lead engineer" }]
     }, actorId);
-    expect(siteVisitGate.status).toBe(201);
+    expect(siteVisitGate.status, JSON.stringify(siteVisitGate.body)).toBe(201);
     const missingObjectives = await send(baseUrl, `/leads/${record(siteVisitGate.body).id}/stage`, "POST", {
       version: 1,
       stageKey: "costing"
