@@ -23,6 +23,7 @@ type Workspace = {
     disciplineTemplateId: string | null; disciplineTemplate: Template | null;
   };
   templates: Template[]; register: RegisterRecord[]; visits: VisitRecord[]; deliverables: DeliverableRecord[];
+  technicalReview: { required: boolean; signedOff: boolean; review: { revision: string; status: string } | null };
   progress: { requirementsComplete: number; requirementsTotal: number; outstandingItems: number; approvedDeliverables: number; totalDeliverables: number; completedVisits: number };
 };
 const emptyRegister: RegisterForm = { kind: "ASSUMPTION", title: "", description: "", ownerId: "", status: "OPEN", dueDate: "" };
@@ -31,6 +32,7 @@ const emptyDeliverable: DeliverableForm = { kind: "P&ID", title: "", revision: "
 const registerKinds = { ASSUMPTION: "Assumption", RISK: "Risk", OPEN_QUESTION: "Open question" };
 const deliverableKinds = ["P&ID", "I/O list", "Panel layout", "Single-line diagram", "Technical review", "Other"];
 const dateValue = (value: string | null) => value?.slice(0, 10) ?? "";
+const manilaDateTime = (value: string) => new Date(new Date(value).getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 16);
 const lines = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 function briefFrom(lead: Workspace["lead"]): Brief {
   return {
@@ -45,6 +47,7 @@ export function EngineeringWorkspace({ leadId, users, onLeadChanged }: { leadId:
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [brief, setBrief] = useState<Brief | null>(null);
   const [templateId, setTemplateId] = useState("");
+  const [requireReview, setRequireReview] = useState(false);
   const [register, setRegister] = useState<RegisterForm>(emptyRegister);
   const [registerEdit, setRegisterEdit] = useState<RegisterRecord | null>(null);
   const [visit, setVisit] = useState<VisitForm>(emptyVisit);
@@ -68,6 +71,7 @@ export function EngineeringWorkspace({ leadId, users, onLeadChanged }: { leadId:
         setWorkspace(value);
         setBrief(briefFrom(value.lead));
         setTemplateId(value.lead.disciplineTemplateId ?? "");
+        setRequireReview(value.technicalReview.required);
       }
     }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load engineering workspace."); });
     return () => { active = false; };
@@ -81,9 +85,10 @@ export function EngineeringWorkspace({ leadId, users, onLeadChanged }: { leadId:
     try {
       await apiFetch(endpoint + path, { method, body: JSON.stringify(body) });
       const value = await load();
-      if (path === "/brief" || path === "/template") {
+      if (path === "/brief" || path === "/template" || path === "/review-policy") {
         setBrief(briefFrom(value.lead));
         setTemplateId(value.lead.disciplineTemplateId ?? "");
+        setRequireReview(value.technicalReview.required);
         onLeadChanged(value.lead.version, value.lead.standards);
       }
       reset?.();
@@ -150,9 +155,9 @@ export function EngineeringWorkspace({ leadId, users, onLeadChanged }: { leadId:
       </Card>
       <Card className="p-4">
         <h3 className="mb-3 font-semibold">Site visits</h3>
-        <form aria-label="Site visit" className="space-y-3" onSubmit={(event) => void save(event, "/site-visits" + (visitEdit ? "/" + visitEdit.id : ""), { ...visit, scheduledAt: new Date(visit.scheduledAt + "Z").toISOString(), photoUrls: lines(visit.photoUrls), ...(visitEdit ? { version: visitEdit.version } : {}) }, visitEdit ? "PATCH" : "POST", "Site visit saved.", resetVisit)}>
+        <form aria-label="Site visit" className="space-y-3" onSubmit={(event) => void save(event, "/site-visits" + (visitEdit ? "/" + visitEdit.id : ""), { ...visit, scheduledAt: new Date(visit.scheduledAt + "+08:00").toISOString(), photoUrls: lines(visit.photoUrls), ...(visitEdit ? { version: visitEdit.version } : {}) }, visitEdit ? "PATCH" : "POST", "Site visit saved.", resetVisit)}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label><span className="field-label">Scheduled date and time (UTC)</span><input className="form-input" type="datetime-local" required value={visit.scheduledAt} onChange={(event) => setVisit({ ...visit, scheduledAt: event.target.value })}/></label>
+            <label><span className="field-label">Scheduled date and time (Asia/Manila)</span><input className="form-input" type="datetime-local" required value={visit.scheduledAt} onChange={(event) => setVisit({ ...visit, scheduledAt: event.target.value })}/></label>
             <label><span className="field-label">Visit status</span><select className="form-input" value={visit.status} onChange={(event) => setVisit({ ...visit, status: event.target.value })}>{["PLANNED","COMPLETED","CANCELLED"].map((status) => <option key={status}>{status}</option>)}</select></label>
           </div>
           <label><span className="field-label">Visit findings</span><textarea className="form-input" value={visit.findings} onChange={(event) => setVisit({ ...visit, findings: event.target.value })}/></label>
@@ -160,11 +165,17 @@ export function EngineeringWorkspace({ leadId, users, onLeadChanged }: { leadId:
           <label><span className="field-label">Photo references (HTTPS URL per line)</span><textarea className="form-input" value={visit.photoUrls} onChange={(event) => setVisit({ ...visit, photoUrls: event.target.value })}/></label>
           <div className="flex gap-2"><Button type="submit" disabled={saving}>{visitEdit ? "Save site visit" : "Add site visit"}</Button>{visitEdit && <Button type="button" variant="secondary" onClick={resetVisit}>Cancel edit</Button>}</div>
         </form>
-        <div className="mt-4 space-y-2">{workspace.visits.map((item) => <div className="rounded-md border border-line p-3 text-sm" key={item.id}><div className="flex justify-between gap-3"><p className="font-medium">{item.scheduledAt.slice(0,16).replace("T"," ")} UTC · {item.status}</p><Button size="sm" variant="secondary" onClick={() => { setVisitEdit(item); setVisit({ scheduledAt: item.scheduledAt.slice(0,16), status: item.status, findings: item.findings ?? "", checklist: item.checklist?.items ?? [], photoUrls: (item.checklist?.photoUrls ?? []).join("\n") }); }}>Edit visit</Button></div><p className="whitespace-pre-wrap">{item.findings}</p><p className="text-xs text-muted">{item.checklist?.items.filter((entry) => entry.done).length ?? 0}/{item.checklist?.items.length ?? 0} checklist items completed</p>{item.checklist?.photoUrls.map((url,index) => <a className="table-link mr-3" key={url} href={url} target="_blank" rel="noopener noreferrer">Photo reference {index+1}</a>)}</div>)}</div>
+        <div className="mt-4 space-y-2">{workspace.visits.map((item) => <div className="rounded-md border border-line p-3 text-sm" key={item.id}><div className="flex justify-between gap-3"><p className="font-medium">{manilaDateTime(item.scheduledAt).replace("T"," ")} PHT · {item.status}</p><Button size="sm" variant="secondary" onClick={() => { setVisitEdit(item); setVisit({ scheduledAt: manilaDateTime(item.scheduledAt), status: item.status, findings: item.findings ?? "", checklist: item.checklist?.items ?? [], photoUrls: (item.checklist?.photoUrls ?? []).join("\n") }); }}>Edit visit</Button></div><p className="whitespace-pre-wrap">{item.findings}</p><p className="text-xs text-muted">{item.checklist?.items.filter((entry) => entry.done).length ?? 0}/{item.checklist?.items.length ?? 0} checklist items completed</p>{item.checklist?.photoUrls.map((url,index) => <a className="table-link mr-3" key={url} href={url} target="_blank" rel="noopener noreferrer">Photo reference {index+1}</a>)}</div>)}</div>
       </Card>
       <Card className="p-4">
         <h3 className="mb-3 font-semibold">Design deliverables and review</h3>
-        <p className="mb-3 text-xs text-muted">Send a revision for review before recording its outcome. A new revision resets the previous review. Technical review records do not change the existing costing gate.</p>
+        <p className="mb-3 text-xs text-muted">Send a revision for review before recording its outcome. A new revision resets the previous review. Only explicitly enabled technical review requirements affect the costing gate.</p>
+        <form aria-label="Technical review policy" className="mb-4 rounded-md border border-line p-3 space-y-2" onSubmit={(event) => void save(event, "/review-policy", { version: lead.version, required: requireReview }, "PATCH", "Technical review policy saved.")}>
+          <p className="text-sm font-medium">Technical sign-off: {workspace.technicalReview.signedOff ? "Recorded" : "Not recorded"}</p>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={requireReview} onChange={(event) => setRequireReview(event.target.checked)}/>Require technical review before costing</label>
+          <p className="text-xs text-muted">Optional per-lead workflow. An assigned lead engineer must be selected as reviewer of an approved Technical review deliverable. Existing leads remain unrestricted by default.</p>
+          <Button type="submit" size="sm" disabled={saving}>Save review policy</Button>
+        </form>
         <form aria-label="Design deliverable" className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void save(event, "/deliverables" + (deliverableEdit ? "/" + deliverableEdit.id : ""), { ...deliverable, dueDate: deliverable.dueDate || null, reviewedById: deliverable.reviewedById || null, ...(deliverableEdit ? { version: deliverableEdit.version } : {}) }, deliverableEdit ? "PATCH" : "POST", "Design deliverable saved.", resetDeliverable)}>
           <label><span className="field-label">Deliverable type</span><select className="form-input" value={deliverable.kind} onChange={(event) => setDeliverable({ ...deliverable, kind: event.target.value })}>{deliverableKinds.map((kind) => <option key={kind}>{kind}</option>)}</select></label>
           <label><span className="field-label">Deliverable title</span><input className="form-input" required value={deliverable.title} onChange={(event) => setDeliverable({ ...deliverable, title: event.target.value })}/></label>

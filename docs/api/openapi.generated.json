@@ -1231,6 +1231,30 @@
           "Engineering workspace"
         ]
       }
+    },
+    "/api/v1/leads/{leadId}/engineering/review-policy": {
+      "patch": {
+        "operationId": "EngineeringController_saveReviewPolicy",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Engineering workspace"
+        ]
+      }
     }
   },
   "info": {

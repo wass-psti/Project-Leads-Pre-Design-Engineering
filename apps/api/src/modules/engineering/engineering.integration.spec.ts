@@ -125,4 +125,24 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01C FR-E1–E5 engineering workf
     const costing = await send("/leads/" + leadId + "/stage", "POST", { version: current.version, stageKey: "costing" }, 201);
     expect(record(costing.stage).key).toBe("costing");
   });
+
+  it("FR-E6 opt-in review gate preserves default costing and requires an assigned lead engineer sign-off", async () => {
+    const otherEndpoint = "/leads/" + otherLeadId + "/engineering";
+    const initial = await send(otherEndpoint);
+    expect(record(initial.technicalReview).required).toBe(false);
+    const policy = await send(otherEndpoint + "/review-policy", "PATCH", { version: record(initial.lead).version, required: true });
+    expect(record(policy.technicalReview).required).toBe(true);
+    const blocked = await send("/leads/" + otherLeadId + "/stage", "POST", { version: record(policy.lead).version, stageKey: "costing" }, 409);
+    expect(blocked.missing).toContain("Record the lead engineer technical review sign-off.");
+    const data = { kind: "Technical review", title: "Technical review", revision: "A", status: "IN_REVIEW", reviewNotes: "", reviewedById: null };
+    const review = await send(otherEndpoint + "/deliverables", "POST", data, 201);
+    const outsider = await send("/users", "POST", { name: "Unassigned reviewer", email: "reviewer-" + crypto.randomUUID() + "@example.test", roleKey: "engineer" }, 201);
+    await send(otherEndpoint + "/deliverables/" + review.id, "PATCH", { ...data, version: review.version, status: "APPROVED", reviewedById: outsider.id }, 400);
+    await send(otherEndpoint + "/deliverables/" + review.id, "PATCH", { ...data, version: review.version, status: "APPROVED", reviewedById: actorId, reviewNotes: "Ready for costing" });
+    const signed = await send(otherEndpoint);
+    expect(record(signed.technicalReview).signedOff).toBe(true);
+    const moved = await send("/leads/" + otherLeadId + "/stage", "POST", { version: record(signed.lead).version, stageKey: "costing" }, 201);
+    expect(record(moved.stage).key).toBe("costing");
+    expect(record((await send(endpoint)).technicalReview).required).toBe(false);
+  });
 });

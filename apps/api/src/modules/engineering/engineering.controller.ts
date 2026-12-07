@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post } from "@nestjs/common";
 import { ApiHeader, ApiTags } from "@nestjs/swagger";
-import { ApplyTemplateDto, DeliverableDto, EngineeringBriefDto, RegisterDto, SiteVisitDto, UpdateDeliverableDto, UpdateRegisterDto, UpdateSiteVisitDto } from "./engineering.dto.js";
+import { ApplyTemplateDto, DeliverableDto, EngineeringBriefDto, RegisterDto, SiteVisitDto, UpdateDeliverableDto, UpdateRegisterDto, UpdateSiteVisitDto, TechnicalReviewPolicyDto } from "./engineering.dto.js";
 import { EngineeringService } from "./engineering.service.js";
 
 @ApiTags("Engineering workspace")
@@ -52,5 +52,9 @@ export class EngineeringController {
   @Patch("deliverables/:id")
   updateDeliverable(@Param("leadId", ParseUUIDPipe) leadId: string, @Param("id", ParseUUIDPipe) id: string, @Body() input: UpdateDeliverableDto, @Headers("x-actor-id") actorId?: string) {
     return this.engineering.updateDeliverable(leadId, id, input, actorId);
+  }
+  @Patch("review-policy")
+  saveReviewPolicy(@Param("leadId", ParseUUIDPipe) leadId: string, @Body() input: TechnicalReviewPolicyDto, @Headers("x-actor-id") actorId?: string) {
+    return this.engineering.saveReviewPolicy(leadId, input, actorId);
   }
 }

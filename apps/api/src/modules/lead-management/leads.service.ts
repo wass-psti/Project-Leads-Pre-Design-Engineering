@@ -20,6 +20,7 @@ import {
   UpdateTaskDto
 } from "./dto.js";
 import { dateOrNull, resolveActor, writeAudit } from "./shared.js";
+import { readTechnicalReview } from "../engineering/technical-review.js";
 
 const duplicateThreshold = 0.9;
 const leadInclude = {
@@ -721,6 +722,8 @@ export class LeadsService {
       if (target.key === "costing") {
         if (!lead.designObjectives?.trim()) missing.push("Add design objectives.");
         if (!lead.assignees.length) missing.push("Assign at least one person.");
+        const technicalReview = await readTechnicalReview(tx, id);
+        if (technicalReview.required && !technicalReview.signedOff) missing.push("Record the lead engineer technical review sign-off.");
       }
       if (target.key === "quoted") {
         const sentQuotes = await tx.quote.findMany({

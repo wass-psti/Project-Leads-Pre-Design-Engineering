@@ -70,3 +70,7 @@ export class DeliverableDto {
 export class UpdateDeliverableDto extends DeliverableDto {
   @IsInt() @Min(1) version!: number;
 }
+
+export class TechnicalReviewPolicyDto extends VersionDto {
+  @IsBoolean() required!: boolean;
+}

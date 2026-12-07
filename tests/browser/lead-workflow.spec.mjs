@@ -361,7 +361,7 @@ test("CP-PL-PDE-01C engineering workspace against real PostgreSQL", async ({ pag
 
   await test.step("FR-E4 record and complete site visit with checklist and photo reference", async () => {
     const form = page.getByRole("form", { name: "Site visit" });
-    await form.getByLabel("Scheduled date and time (UTC)").fill("2026-12-16T03:00");
+    await form.getByLabel("Scheduled date and time (Asia/Manila)").fill("2026-12-16T03:00");
     await form.getByLabel("Visit findings").fill("Panel location confirmed");
     await form.getByRole("button", { name: "Add checklist item" }).click();
     await form.getByLabel("Checklist item 1", { exact: true }).fill("Inspect enclosure");
@@ -397,6 +397,28 @@ test("CP-PL-PDE-01C engineering workspace against real PostgreSQL", async ({ pag
     await expect(row).toContainText("DRAFT");
   });
 
+  await test.step("FR-E6 record optional technical sign-off and preserve per-lead policy", async () => {
+    const policy = page.getByRole("form", { name: "Technical review policy" });
+    await policy.getByRole("checkbox", { name: "Require technical review before costing" }).check();
+    await policy.getByRole("button", { name: "Save review policy" }).click();
+    await expect(page.getByText("Technical review policy saved.", { exact: true })).toBeVisible();
+    const form = page.getByRole("form", { name: "Design deliverable" });
+    await form.locator("select").filter({ has: page.getByRole("option", { name: "Technical review", exact: true }) }).selectOption("Technical review");
+    await form.getByLabel("Deliverable title").fill("Browser technical review");
+    const review = form.locator("select").filter({ has: page.getByRole("option", { name: "IN_REVIEW", exact: true }) });
+    await review.selectOption("IN_REVIEW");
+    await form.getByRole("button", { name: "Add deliverable" }).click();
+    const row = page.getByRole("row").filter({ hasText: "Browser technical review" });
+    await expect(row).toContainText("IN_REVIEW");
+    await row.getByRole("button", { name: "Edit deliverable" }).click();
+    await review.selectOption("APPROVED");
+    await form.locator("select").filter({ has: page.getByRole("option", { name: "Not selected", exact: true }) }).selectOption(user.id);
+    await form.getByLabel("Review notes").fill("Ready for costing");
+    await form.getByRole("button", { name: "Save deliverable" }).click();
+    await expect(row).toContainText("APPROVED");
+    await expect(policy.getByText("Technical sign-off: Recorded", { exact: true })).toBeVisible();
+  });
+
   await test.step("Reload engineering workspace and verify persisted API records", async () => {
     await page.reload();
     await page.getByRole("tab", { name: "Engineering", exact: true }).click();
@@ -408,8 +430,11 @@ test("CP-PL-PDE-01C engineering workspace against real PostgreSQL", async ({ pag
     expect(response.ok()).toBeTruthy();
     const workspace = await response.json();
     expect(workspace.lead.ioCounts).toEqual({ di: 16, do: 8, ai: 4, ao: 2 });
-    expect(workspace.deliverables[0].revision).toBe("B");
-    expect(workspace.deliverables[0].reviewedById).toBeNull();
+    const revised = workspace.deliverables.find((item) => item.title === "Browser panel layout");
+    expect(revised.revision).toBe("B");
+    expect(revised.reviewedById).toBeNull();
+    expect(workspace.technicalReview.required).toBe(true);
+    expect(workspace.technicalReview.signedOff).toBe(true);
     expect(workspace.progress.completedVisits).toBe(1);
   });
 });

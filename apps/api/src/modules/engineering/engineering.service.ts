@@ -2,7 +2,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { Prisma } from "@plpde/database";
 import { DatabaseService } from "../../database/database.module.js";
 import { dateOrNull, resolveActor, writeAudit } from "../lead-management/shared.js";
-import type { ApplyTemplateDto, DeliverableDto, EngineeringBriefDto, RegisterDto, SiteVisitDto, UpdateDeliverableDto, UpdateRegisterDto, UpdateSiteVisitDto } from "./engineering.dto.js";
+import { readTechnicalReview, technicalReviewKey, technicalReviewKind } from "./technical-review.js";
+import type { TechnicalReviewPolicyDto, ApplyTemplateDto, DeliverableDto, EngineeringBriefDto, RegisterDto, SiteVisitDto, UpdateDeliverableDto, UpdateRegisterDto, UpdateSiteVisitDto } from "./engineering.dto.js";
 
 function requiredText(value: string, label: string) {
   if (!value.trim()) throw new BadRequestException(label + " is required.");
@@ -53,18 +54,19 @@ export class EngineeringService {
   async getWorkspace(leadId: string) {
     const tx = this.database.prisma;
     const lead = await this.requireLead(tx, leadId);
-    const [templates, register, visits, deliverables] = await Promise.all([
+    const [templates, register, visits, deliverables, technicalReview] = await Promise.all([
       tx.disciplineTemplate.findMany({ where: { isActive: true, archivedAt: null }, orderBy: { label: "asc" } }),
       tx.engineeringRegisterItem.findMany({ where: { leadId, archivedAt: null }, orderBy: { createdAt: "asc" }, include: { owner: { select: { id: true, name: true } } } }),
       tx.siteVisit.findMany({ where: { leadId, archivedAt: null }, orderBy: { scheduledAt: "desc" } }),
-      tx.designDeliverable.findMany({ where: { leadId, archivedAt: null }, orderBy: { createdAt: "asc" }, include: { reviewedBy: { select: { id: true, name: true } } } })
+      tx.designDeliverable.findMany({ where: { leadId, archivedAt: null }, orderBy: { createdAt: "asc" }, include: { reviewedBy: { select: { id: true, name: true } } } }),
+      readTechnicalReview(tx, leadId)
     ]);
     const requirements = [
       lead.designObjectives, lead.scopeIn, lead.scopeOut, lead.standards, lead.siteConditions,
       lead.ioCounts, lead.protocols, lead.powerRatings, lead.environment
     ];
     return {
-      lead, templates, register, visits, deliverables,
+      lead, templates, register, visits, deliverables, technicalReview,
       progress: {
         requirementsComplete: requirements.filter(nonempty).length,
         requirementsTotal: requirements.length,
@@ -74,6 +76,18 @@ export class EngineeringService {
         completedVisits: visits.filter((visit) => visit.status === "COMPLETED").length
       }
     };
+  }
+
+  async saveReviewPolicy(leadId: string, input: TechnicalReviewPolicyDto, actorId?: string) {
+    await this.database.prisma.$transaction(async (tx) => {
+      const actor = await resolveActor(tx, actorId);
+      await this.requireLead(tx, leadId);
+      const before = await readTechnicalReview(tx, leadId);
+      ensureUpdated((await tx.lead.updateMany({ where: { id: leadId, version: input.version, archivedAt: null }, data: { version: { increment: 1 }, updatedById: actor } })).count);
+      await tx.setting.create({ data: { key: technicalReviewKey(leadId), value: input.required, effectiveFrom: new Date(), createdById: actor, updatedById: actor } });
+      await writeAudit(tx, { actorId: actor, action: "engineering.review-policy.updated", entityType: "lead", entityId: leadId, diff: { before: before.required, after: input.required } });
+    });
+    return this.getWorkspace(leadId);
   }
 
   // FR-E1: retain the existing lead intake fields and update the additional engineering brief.
@@ -186,9 +200,10 @@ export class EngineeringService {
     });
   }
 
-  private async deliverableData(tx: Prisma.TransactionClient, input: DeliverableDto, before?: { revision: string; status: string; reviewedById: string | null; reviewedAt: Date | null }) {
+  private async deliverableData(tx: Prisma.TransactionClient, leadId: string, input: DeliverableDto, before?: { kind: string; revision: string; status: string; reviewedById: string | null; reviewedAt: Date | null }) {
     const revision = requiredText(input.revision, "Revision");
-    const changedRevision = Boolean(before && before.revision !== revision);
+    const kind = requiredText(input.kind, "Deliverable type");
+    const changedRevision = Boolean(before && (before.revision !== revision || before.kind !== kind));
     const status = changedRevision ? "DRAFT" : input.status;
     const reviewed = status === "APPROVED" || status === "REJECTED";
     if (reviewed && (!before || !["IN_REVIEW", status].includes(before.status))) {
@@ -196,8 +211,12 @@ export class EngineeringService {
     }
     const reviewedById = reviewed ? await this.requireActiveUser(tx, input.reviewedById) : null;
     if (reviewed && !reviewedById) throw new BadRequestException("Select the reviewer.");
+    if (kind === technicalReviewKind && status === "APPROVED" && reviewedById) {
+      const designation = await tx.leadAssignee.findFirst({ where: { leadId, userId: reviewedById, archivedAt: null, roleOnLead: { equals: "lead engineer", mode: "insensitive" } } });
+      if (!designation) throw new BadRequestException("Select an assigned lead engineer for the technical sign-off.");
+    }
     return {
-      kind: requiredText(input.kind, "Deliverable type"), title: requiredText(input.title, "Deliverable title"),
+      kind, title: requiredText(input.title, "Deliverable title"),
       revision, status, dueDate: dateOrNull(input.dueDate), reviewedById,
       reviewedAt: reviewed ? before?.status === status && before.reviewedById === reviewedById ? before.reviewedAt ?? new Date() : new Date() : null,
       reviewNotes: changedRevision ? null : input.reviewNotes.trim() || null
@@ -208,7 +227,7 @@ export class EngineeringService {
     return this.database.prisma.$transaction(async (tx) => {
       const actor = await resolveActor(tx, actorId);
       await this.requireLead(tx, leadId);
-      const data = await this.deliverableData(tx, input);
+      const data = await this.deliverableData(tx, leadId, input);
       const item = await tx.designDeliverable.create({ data: { ...data, leadId, createdById: actor, updatedById: actor } });
       await writeAudit(tx, { actorId: actor, action: "engineering.deliverable.created", entityType: "design_deliverable", entityId: item.id, diff: snapshot(item) });
       return item;
@@ -221,7 +240,7 @@ export class EngineeringService {
       await this.requireLead(tx, leadId);
       const before = await tx.designDeliverable.findFirst({ where: { id, leadId, archivedAt: null } });
       if (!before) throw new NotFoundException("Design deliverable not found.");
-      const data = await this.deliverableData(tx, input, before);
+      const data = await this.deliverableData(tx, leadId, input, before);
       ensureUpdated((await tx.designDeliverable.updateMany({ where: { id, leadId, version: input.version, archivedAt: null },
         data: { ...data, updatedById: actor, version: { increment: 1 } } })).count);
       const after = await tx.designDeliverable.findUniqueOrThrow({ where: { id } });

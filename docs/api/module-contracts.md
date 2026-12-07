@@ -28,6 +28,7 @@ The API is versioned under /api/v1. CP-PL-PDE-01B implements the first complete 
 | Register | POST /leads/{leadId}/engineering/register; PATCH /leads/{leadId}/engineering/register/{id} |
 | Site visits | POST /leads/{leadId}/engineering/site-visits; PATCH /leads/{leadId}/engineering/site-visits/{id} |
 | Deliverables | POST /leads/{leadId}/engineering/deliverables; PATCH /leads/{leadId}/engineering/deliverables/{id} |
+| Optional technical review policy | PATCH /leads/{leadId}/engineering/review-policy |
 
 ## Later module boundaries
 
