@@ -17,10 +17,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/HealthResponse"
+                $ref: "#/components/schemas/HealthResponseDto"
 components:
   schemas:
-    HealthResponse:
+    HealthResponseDto:
       type: object
       additionalProperties: false
       required: [status, service, timestamp]

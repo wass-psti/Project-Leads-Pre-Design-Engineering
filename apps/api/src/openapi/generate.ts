@@ -18,14 +18,18 @@ async function generateOpenApiDocument() {
   const document = SwaggerModule.createDocument(app, config);
   document.openapi = "3.1.0";
 
+  const healthPath = document.paths["/api/v1/health"];
+  const healthSchema = document.components?.schemas?.HealthResponseDto;
+
+  if (!healthPath || !healthSchema || document.openapi !== "3.1.0") {
+    await app.close();
+    throw new Error("Generated OpenAPI document is missing its OpenAPI 3.1 health contract.");
+  }
+
   const outputPath = resolve(process.cwd(), "../../docs/api/openapi.generated.json");
   await mkdir(dirname(outputPath), { recursive: true });
   await writeFile(outputPath, `${JSON.stringify(document, null, 2)}\n`, "utf8");
   await app.close();
-
-  if (document.openapi !== "3.1.0" || !document.paths["/api/v1/health"]) {
-    throw new Error("Generated OpenAPI document is missing the OpenAPI 3.1 health contract.");
-  }
 
   process.stdout.write(`Generated OpenAPI 3.1 document: ${outputPath}\n`);
 }

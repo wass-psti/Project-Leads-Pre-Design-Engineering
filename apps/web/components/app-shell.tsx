@@ -41,14 +41,9 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
       { label: "Quotes", href: "/quotes", icon: FileText }
     ]
   },
-  {
-    label: "Execution",
-    items: [
-      { label: "Projects", href: "/projects", icon: FolderKanban },
-      { label: "Team workload", href: "/workload", icon: Users }
-    ]
-  },
+  { label: "Delivery", items: [{ label: "Projects", href: "/projects", icon: FolderKanban }] },
   { label: "Insights", items: [{ label: "Dashboards", href: "/dashboards", icon: BarChart3 }] },
+  { label: "People", items: [{ label: "Team workload", href: "/workload", icon: Users }] },
   { label: "Administration", items: [{ label: "Settings", href: "/settings", icon: Settings }] }
 ];
 
