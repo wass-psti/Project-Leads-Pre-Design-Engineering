@@ -17,7 +17,8 @@ import {
   LeadDuplicateCheckDto,
   LeadListQueryDto,
   ReplaceLeadAssigneesDto,
-  UpdateLeadDto
+  UpdateLeadDto,
+  UpdateTaskDto
 } from "./dto.js";
 import { LeadsService } from "./leads.service.js";
 
@@ -68,6 +69,18 @@ export class LeadsController {
     @Headers("x-actor-id") actorId?: string
   ) {
     return this.leads.replaceAssignees(id, input, actorId);
+  }
+
+
+  @Patch(":id/tasks/:taskId")
+  @ApiOperation({ summary: "Update a lead checklist task status" })
+  updateTask(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("taskId", ParseUUIDPipe) taskId: string,
+    @Body() input: UpdateTaskDto,
+    @Headers("x-actor-id") actorId?: string
+  ) {
+    return this.leads.updateTask(id, taskId, input, actorId);
   }
 
   @Post(":id/stage")

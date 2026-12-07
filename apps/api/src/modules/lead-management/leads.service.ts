@@ -13,7 +13,8 @@ import {
   LeadDuplicateCheckDto,
   LeadListQueryDto,
   ReplaceLeadAssigneesDto,
-  UpdateLeadDto
+  UpdateLeadDto,
+  UpdateTaskDto
 } from "./dto.js";
 import { dateOrNull, resolveActor, writeAudit } from "./shared.js";
 
@@ -655,6 +656,38 @@ export class LeadsService {
         diff: { from: lead.stage.key, to: target.key, reason: input.reason ?? input.stuckReason ?? null }
       });
       return this.getLeadWithinTransaction(tx, id);
+    });
+  }
+
+  async updateTask(leadId: string, taskId: string, input: UpdateTaskDto, actorId?: string) {
+    return this.database.prisma.$transaction(async (tx) => {
+      const actor = await resolveActor(tx, actorId);
+      const lead = await tx.lead.findFirst({ where: { id: leadId, archivedAt: null }, select: { id: true } });
+      if (!lead) throw new NotFoundException("Lead not found.");
+      const task = await tx.task.findFirst({ where: { id: taskId, leadId, archivedAt: null } });
+      if (!task) throw new NotFoundException("Checklist item not found.");
+
+      const result = await tx.task.updateMany({
+        where: { id: taskId, leadId, version: input.version, archivedAt: null },
+        data: {
+          status: input.status,
+          completedAt: input.status === "DONE" ? new Date() : null,
+          updatedById: actor,
+          version: { increment: 1 }
+        }
+      });
+      if (!result.count) {
+        throw new ConflictException("Someone else changed this checklist item. Reload it before saving.");
+      }
+      const updated = await tx.task.findUniqueOrThrow({ where: { id: taskId } });
+      await writeAudit(tx, {
+        actorId: actor,
+        action: "lead.checklist.updated",
+        entityType: "task",
+        entityId: taskId,
+        diff: { leadId, before: task.status, after: updated.status }
+      });
+      return updated;
     });
   }
 

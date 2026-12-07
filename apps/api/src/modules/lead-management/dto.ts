@@ -709,3 +709,14 @@ export class UpdateLostReasonDto {
   @IsBoolean()
   isActive?: boolean;
 }
+
+export class UpdateTaskDto {
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  version!: number;
+
+  @ApiProperty({ enum: ["OPEN", "IN_PROGRESS", "BLOCKED", "DONE", "CANCELLED"] })
+  @IsIn(["OPEN", "IN_PROGRESS", "BLOCKED", "DONE", "CANCELLED"])
+  status!: "OPEN" | "IN_PROGRESS" | "BLOCKED" | "DONE" | "CANCELLED";
+}
