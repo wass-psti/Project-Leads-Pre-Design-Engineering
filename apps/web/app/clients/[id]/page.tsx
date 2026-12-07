@@ -106,15 +106,16 @@ export default function ClientDetailPage() {
     setSaving(true);
     setError("");
     try {
+      const payload = { ...contactForm, email: contactForm.email.trim() || undefined };
       if (editingContactId) {
         const existing = client?.contacts.find((contact) => contact.id === editingContactId);
         if (!existing) throw new Error("Contact not found. Reload the client record.");
         await apiFetch(`/clients/${clientId}/contacts/${editingContactId}`, {
           method: "PATCH",
-          body: JSON.stringify({ ...contactForm, version: existing.version })
+          body: JSON.stringify({ ...payload, version: existing.version })
         });
       } else {
-        await apiFetch(`/clients/${clientId}/contacts`, { method: "POST", body: JSON.stringify(contactForm) });
+        await apiFetch(`/clients/${clientId}/contacts`, { method: "POST", body: JSON.stringify(payload) });
       }
       setContactForm(emptyContact);
       setEditingContactId("");
