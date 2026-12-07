@@ -2,11 +2,11 @@ import {test,expect} from "@playwright/test";
 import {readFile} from "node:fs/promises";
 const api="http://localhost:4000/api/v1",web="http://localhost:3000";
 test("CP-PL-PDE-01G discussion and task workspace",async({page,request})=>{
- async function create(path,data){const response=await request.post(api+path,{data});expect(response.status()).toBe(201);return response.json();}
+ async function create(path,data,actor){const response=await request.post(api+path,{data,...(actor?{headers:{"x-actor-id":actor}}:{})});expect(response.status()).toBe(201);return response.json();}
  const author=await create("/users",{name:"Collaboration Browser Author",email:"collaboration-browser-author@example.test",roleKey:"admin"});
  const member=await create("/users",{name:"Collaboration Browser Member",email:"collaboration-browser-member@example.test",roleKey:"engineer"});
  const client=await create("/clients",{name:"Collaboration Browser Client",preferredCurrencyCode:"PHP"});
- const lead=await create("/leads",{name:"Collaboration Browser Lead",clientId:client.id,typeKey:"project",sourceKey:"email",assignees:[{userId:author.id,roleOnLead:"lead engineer"},{userId:member.id,roleOnLead:"contributor"}],designObjectives:"PLC upgrade"});
+ const lead=await create("/leads",{name:"Collaboration Browser Lead",clientId:client.id,typeKey:"project",sourceKey:"email",assignees:[{userId:author.id,roleOnLead:"lead engineer"},{userId:member.id,roleOnLead:"contributor"}],designObjectives:"PLC upgrade",scopeIn:"Automation",scopeOut:"Civil",timelineStart:"2026-12-15",timelineEnd:"2027-01-15"},author.id);
  const operator=()=>page.getByLabel("Current operator for audit attribution");
  const editor=()=>page.getByRole("form",{name:"Activity editor"});
  const article=()=>page.getByRole("article",{name:"Update by Collaboration Browser Author"});

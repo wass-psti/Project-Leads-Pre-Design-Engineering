@@ -24,7 +24,7 @@ describe.skipIf(!enabled)("CP-PL-PDE-01G collaboration foundation",()=>{
   author=await user("admin");member=await user("engineer");
   const client=record(await send("/clients","POST",{name:"Collaboration client "+crypto.randomUUID(),preferredCurrencyCode:"PHP"},201));
   clientId=String(client.id);
-  async function lead(name:string){return String(record(await send("/leads","POST",{name,clientId,typeKey:"project",sourceKey:"email",assignees:[{userId:author,roleOnLead:"lead engineer"},{userId:member,roleOnLead:"contributor"}],designObjectives:"PLC upgrade"},201)).id);}
+  async function lead(name:string){return String(record(await send("/leads","POST",{name,clientId,typeKey:"project",sourceKey:"email",assignees:[{userId:author,roleOnLead:"lead engineer"},{userId:member,roleOnLead:"contributor"}],designObjectives:"PLC upgrade",scopeIn:"Automation",scopeOut:"Civil",timelineStart:"2026-12-15",timelineEnd:"2027-01-15"},201)).id);}
   leadId=await lead("Collaboration primary");otherLead=await lead("Collaboration secondary");activity="/leads/"+leadId+"/activity";tasks="/leads/"+leadId+"/work-tasks";
  },30000);
  afterAll(async()=>{if(app)await app.close();});
