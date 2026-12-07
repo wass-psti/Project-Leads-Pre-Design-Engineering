@@ -5,6 +5,8 @@ import { afterAll,beforeAll,describe,expect,it } from "vitest";
 import { createHash } from "node:crypto";
 import { Document,Packer,Paragraph } from "docx";
 import { CollaborationScheduler } from "./collaboration-scheduler.js";
+import { renderQuotation } from "../commercial/quote-document.js";
+import { extractDocumentText } from "./document-text.js";
 import { AppModule } from "../../app.module.js";
 import { DatabaseService } from "../../database/database.module.js";
 type Data=Record<string,unknown>;
@@ -90,6 +92,8 @@ describe.skipIf(!enabled)("CP-PL-PDE-01G collaboration foundation",()=>{
   for(const owner of ["lead/"+leadId,"client/"+clientId,"supplier/"+supplier.id,"product/"+product.id,"post/"+root.id]){
    const first=await upload(owner,0,doc);expect(first).toMatchObject({fileVersion:1,checksum:createHash("sha256").update(doc).digest("hex"),contentIndexed:true});
    expect(rows(await send(prefix+owner+"?q=kumpirmasyon")).map(row=>row.id)).toContain(first.id);
+   const stored=await db.prisma.storedFile.findUniqueOrThrow({where:{id:String(first.fileId)}});expect(stored.status).toBe("READY");expect(stored.scannedAt).toBeTruthy();expect(stored.checksum).toBe(first.checksum);expect(stored.sizeBytes).toBe(BigInt(doc.length));
+   expect(await db.prisma.attachment.findFirst({where:{id:String(first.id),ownerType:"library_"+owner.split("/")[0],ownerId:owner.split("/")[1]!,fileId:stored.id}})).toBeTruthy();
    const link=record(await send(prefix+owner+"/"+first.id+"/download"));expect(link.expiresInSeconds).toBe(300);expect(Buffer.from(await(await fetch(String(link.url))).arrayBuffer())).toEqual(doc);
    if(owner==="lead/"+leadId){
     await upload(owner,0,replacement,409);const second=await upload(owner,1,replacement);expect(second.fileVersion).toBe(2);
@@ -98,6 +102,19 @@ describe.skipIf(!enabled)("CP-PL-PDE-01G collaboration foundation",()=>{
     await upload(owner,2,Buffer.concat([doc,Buffer.from("PLPDE_CI_SCAN_MARKER")]),400);
    }
   }
+  const pdf=await renderQuotation("SYNTHETIC-DATASHEET",{schemaVersion:1,leadName:"Hulat sa kumpirmasyon",clientName:"Synthetic client",clientAddress:"Test",contactName:null,letterheadName:"Test",letterheadAddress:"",designObjectives:"Collaboration PDF search",scopeIn:null,scopeOut:null,currencyCode:"PHP",taxName:"VAT",taxRate:"0",validityDate:"2027-01-06",showNotes:false,paymentTerms:null,deliveryTerms:null,exclusions:null,lines:[{description:"Fixture",partNo:"COLLAB-DOC-001",quantity:"1",unit:"pc",note:null,sellingUnitPrice:"0",lineTotal:"0.00"}],totals:{subtotal:"0.00",taxTotal:"0.00",grandTotal:"0.00"}},"pdf");
+  const pdfForm=new FormData();pdfForm.append("document",new Blob([new Uint8Array(pdf.bytes)],{type:"application/pdf"}),"searchable.pdf");
+  const uploaded=await fetch(base+prefix+"lead/"+leadId+"/OTHER/0",{method:"POST",headers:{"x-actor-id":author},body:pdfForm});expect(uploaded.status).toBe(201);const pdfRow=record(await uploaded.json());expect(pdfRow.contentIndexed).toBe(true);
+  expect(rows(await send(prefix+"lead/"+leadId+"?q=Collaboration%20PDF%20search")).map(row=>row.id)).toContain(pdfRow.id);
+  const preview=record(await send(prefix+"lead/"+leadId+"/"+pdfRow.id+"/preview"));const response=await fetch(String(preview.url));expect(response.ok).toBe(true);expect(response.headers.get("content-disposition")).toMatch(/^inline/);expect(Buffer.from(await response.arrayBuffer())).toEqual(pdf.bytes);
+  const datasheetForm=new FormData();datasheetForm.append("datasheet",new Blob([new Uint8Array(pdf.bytes)],{type:"application/pdf"}),"catalog-fixture.pdf");
+  const datasheetResponse=await fetch(base+"/products/"+product.id+"/datasheets/"+product.version,{method:"POST",headers:{"x-actor-id":author},body:datasheetForm});expect(datasheetResponse.status).toBe(201);const datasheet=record(await datasheetResponse.json());
+  const discussion=record(await send(activity,"POST",{body:"Please check COLLAB-DOC-001"},201));
+  const postPrefix=prefix+"post/"+discussion.id;
+  expect(rows(await send(postPrefix+"/catalog-matches")).map(row=>row.id)).toContain(product.id);
+  const linked=record(await send(postPrefix+"/catalog/"+product.id,"POST",undefined,201));expect(linked.fileId).toBe(datasheet.fileId);
+  const again=record(await send(postPrefix+"/catalog/"+product.id,"POST",undefined,201));expect(again.id).toBe(linked.id);
+  const signed=record(await send(postPrefix+"/"+linked.id+"/download"));expect(Buffer.from(await(await fetch(String(signed.url))).arrayBuffer())).toEqual(pdf.bytes);
  },90000);
  it("processes scheduled due notifications once and exports authoritative calendar events",async()=>{
   const scheduled=record(await send(tasks,"POST",{title:"Calendar acceptance task",assignedToId:member,startDate:"2020-01-01",dueDate:"2020-01-03",status:"OPEN",dependsOnTaskId:parent.id},201));
@@ -108,10 +125,17 @@ describe.skipIf(!enabled)("CP-PL-PDE-01G collaboration foundation",()=>{
   const pastVisit=await db.prisma.siteVisit.create({data:{leadId,scheduledAt:new Date("2020-01-02T02:00:00Z"),status:"PLANNED"}});
   const pastTender=record(await send("/leads/"+leadId+"/tenders","POST",{status:"PREPARING",deadline:"2020-01-03T10:00:00+08:00"},201));
   const risk=await db.prisma.engineeringRegisterItem.create({data:{leadId,kind:"RISK",title:"Due risk fixture",ownerId:member,dueDate:new Date("2020-01-04T00:00:00Z")}});
+  const supplier=await db.prisma.supplier.create({data:{name:"Due RFQ "+crypto.randomUUID()}});
+  const rfq=await db.prisma.rfq.create({data:{leadId,supplierId:supplier.id,rfqNo:"DUE-"+crypto.randomUUID(),status:"SENT",sentById:member,replyDueDate:new Date("2020-01-04"),sentAt:new Date("2020-01-01")}});
+  const deliverable=await db.prisma.designDeliverable.create({data:{leadId,title:"Due design fixture",kind:"Drawing",dueDate:new Date("2020-01-04")}});
+  await db.prisma.lead.update({where:{id:leadId},data:{dueDate:new Date("2020-01-04")}});
+  const quote=await db.prisma.quote.create({data:{leadId,quoteNo:"DUE-"+crypto.randomUUID(),status:"SENT",currencyCode:"PHP",markupPctSnapshot:"35",fxSnapshot:{},taxRuleSnapshot:{},taxRateSnapshot:"12",sentAt:new Date("2020-01-01"),sentById:member,validityDate:new Date("2099-01-01")}});
+  const follow=await db.prisma.quoteFollowUp.create({data:{leadId,quoteId:quote.id,scheduledAt:new Date("2020-01-04T02:00:00Z")}});
   const operationalCount=(entityId:string,userId:string)=>db.prisma.notification.count({where:{userId,type:"due",entityId}});
   await expect.poll(()=>operationalCount(pastVisit.id,member),{timeout:8000,interval:200}).toBe(1);
   await app.get(CollaborationScheduler).runDue(new Date());await app.get(CollaborationScheduler).runDue(new Date());
   expect(await operationalCount(pastVisit.id,member)).toBe(1);expect(await operationalCount(String(pastTender.id),member)).toBe(1);expect(await operationalCount(risk.id,member)).toBe(1);expect(await operationalCount(risk.id,author)).toBe(0);
+  expect(await operationalCount(rfq.id,member)).toBe(1);expect(await operationalCount(rfq.id,author)).toBe(0);expect(await operationalCount(deliverable.id,member)).toBe(1);expect(await operationalCount(leadId,member)).toBe(1);expect(await operationalCount(follow.id,member)).toBe(1);
   await send("/collaboration/notifications/preferences","PATCH",{mention:false,reply:true,assignment:true,stage:true,due:false},200,member);
   const muted=await db.prisma.siteVisit.create({data:{leadId,scheduledAt:new Date("2020-01-05T02:00:00Z"),status:"PLANNED"}});
   await app.get(CollaborationScheduler).runDue(new Date());expect(await operationalCount(muted.id,member)).toBe(0);expect(await operationalCount(muted.id,author)).toBe(1);
@@ -120,11 +144,11 @@ describe.skipIf(!enabled)("CP-PL-PDE-01G collaboration foundation",()=>{
   const tender=record(await send("/leads/"+leadId+"/tenders","POST",{status:"PREPARING",deadline:"2027-01-04T10:00:00+08:00"},201));
   const data=record(await send("/leads/"+leadId+"/timeline"));
   expect(rows(data.tasks).find(row=>row.id===scheduled.id)).toMatchObject({startDate:"2020-01-01T00:00:00.000Z",dueDate:"2020-01-03T00:00:00.000Z",dependsOnTaskId:parent.id});
-  expect(rows(data.events).map(row=>row.id)).toEqual(expect.arrayContaining(["task-"+scheduled.id,"visit-"+visit.id,"tender-"+tender.id]));
+  expect(rows(data.events).map(row=>row.id)).toEqual(expect.arrayContaining(["task-"+scheduled.id,"visit-"+visit.id,"tender-"+tender.id,"follow-"+follow.id]));
   const exportResult=record(await send("/leads/"+leadId+"/timeline/ics"));const content=String(exportResult.content);expect(content).toContain("BEGIN:VCALENDAR\r\n");expect(content).toContain("DTSTART;VALUE=DATE:20200101");expect(content).toContain("DTEND;VALUE=DATE:20200104");expect(content).toContain("DTSTART:20270103T020000Z");expect(content.match(new RegExp("UID:task-"+scheduled.id,"g"))).toHaveLength(1);
  });
  it("generates editable scope and site report templates and derives knowledge only from closed leads",async()=>{
-  const scope=record(await send("/leads/"+leadId+"/templates/scope"));const bytes=Buffer.from(String(scope.contentBase64),"base64");expect(bytes.subarray(0,2).toString()).toBe("PK");
+  const scope=record(await send("/leads/"+leadId+"/templates/scope"));const bytes=Buffer.from(String(scope.contentBase64),"base64");expect(bytes.subarray(0,2).toString()).toBe("PK");expect(await extractDocumentText(bytes,String(scope.mimeType))).toContain("PLC upgrade");
   const report=record(await send("/leads/"+leadId+"/templates/site-visit"));expect(Buffer.from(String(report.contentBase64),"base64").subarray(0,2).toString()).toBe("PK");
   const lesson=record(await send(activity,"POST",{body:"Lesson: Hulat sa kumpirmasyon antes design"},201));expect(rows(await send("/collaboration/knowledge?q=kumpirmasyon")).some(row=>row.id===lesson.id)).toBe(false);
   const configuration=record(await send("/configuration/lead-intake"));const lost=rows(configuration.lostReasons)[0]!;
