@@ -16,7 +16,7 @@ export interface PricingInput {
   calculationDate: Date;
   baseCurrencyCode: string;
   // R2: supplied from the global Setting; never a per-lead or per-line override.
-  markupPct: string;
+  globalMarkupPct: string; // R2: value read from the single global Setting, never a lead or line override.
   currencyMinorUnit: number;
 }
 
@@ -110,11 +110,11 @@ export function roundMoney(amount: Decimal, minorUnit: number): Decimal {
 }
 
 export function calculateSellingLine(input: PricingInput): PricingResult {
-  const markupPct = new Decimal(input.markupPct);
+  const globalMarkupPct = new Decimal(input.globalMarkupPct);
   const quantity = new Decimal(input.quantity);
   const buyingUnitPrice = new Decimal(input.buyingUnitPrice);
 
-  if (!markupPct.isFinite() || markupPct.lt(0)) {
+  if (!globalMarkupPct.isFinite() || globalMarkupPct.lt(0)) {
     throw new Error("Global markup must be a finite, non-negative percentage.");
   }
   if (!quantity.isFinite() || quantity.lte(0)) {
@@ -134,7 +134,7 @@ export function calculateSellingLine(input: PricingInput): PricingResult {
   );
 
   const sellingUnitPrice = convertedBuyingUnitPrice.mul(
-    new Decimal(1).plus(markupPct.div(100))
+    new Decimal(1).plus(globalMarkupPct.div(100))
   );
 
   const costTotal = convertCurrency(

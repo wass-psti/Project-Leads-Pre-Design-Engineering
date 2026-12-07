@@ -1,0 +1,210 @@
+import { createPrismaClient } from "../src/client.js";
+
+const roles = [
+  { key: "admin", name: "Admin", description: "Owns configuration, users, roles and operational administration." },
+  { key: "sales_estimator", name: "Sales / estimator", description: "Captures leads, prepares BOQs and quotations, and manages supplier sourcing." },
+  { key: "engineer", name: "Engineer", description: "Contributes technical input, engineering notes and activity updates." },
+  { key: "viewer", name: "Viewer", description: "Reads lead status and selling-price information without cost data." }
+] as const;
+
+const permissions = [
+  ["lead.read", "View lead records."],
+  ["lead.write", "Create and edit lead records."],
+  ["lead.stage.change", "Change a lead stage within the configured workflow."],
+  ["client.read", "View clients, contacts and sites."],
+  ["client.write", "Create and edit clients, contacts and sites."],
+  ["stage.read", "View configured pipeline stages."],
+  ["assignee.read", "View lead assignees and assignment information."],
+  ["cost.read", "View buying prices, cost totals and margins."],
+  ["boq.read", "View bill-of-quantities lines and selling values."],
+  ["boq.write", "Edit BOQ quantities, units and line details."],
+  ["boq.note.write", "Edit BOQ context notes."],
+  ["boq.price.write", "Edit buying prices and buying currencies."],
+  ["quote.read", "View quotation records."],
+  ["quote.write", "Create, send and revise quotations."],
+  ["quote.selling.read", "View selling prices."],
+  ["quote.total.read", "View quotation totals."],
+  ["catalog.read", "View product catalog parts."],
+  ["catalog.price.read", "View catalog buying prices."],
+  ["catalog.write", "Edit catalog parts and product details."],
+  ["catalog.price.write", "Edit catalog buying prices."],
+  ["supplier.read", "View supplier records and supplier contacts."],
+  ["rfq.manage", "Create, send and manage supplier requests for quotation."],
+  ["activity.read", "Read lead updates, replies and attachments."],
+  ["activity.write", "Post updates, reply, mention users and attach files."],
+  ["handover.manage", "Complete structured lead handover."],
+  ["project.code.issue", "Issue a project code after handover completion."],
+  ["fx.manage", "Manage dated foreign-exchange rates."],
+  ["markup.manage", "Manage the single global markup setting."],
+  ["users.manage", "Manage user records."],
+  ["roles.manage", "Manage role and permission configuration."],
+  ["configuration.manage", "Manage application configuration lists."],
+  ["audit.read", "View audit history."],
+  ["data.export", "Export permitted application data."],
+  ["data.export.cost", "Include protected cost fields in authorized exports."]
+] as const;
+
+const commonReadPermissions = [
+  "lead.read", "client.read", "stage.read", "assignee.read", "boq.read",
+  "quote.read", "quote.selling.read", "quote.total.read", "catalog.read", "activity.read"
+] as const;
+
+const rolePermissions: Record<string, readonly string[]> = {
+  admin: [
+    ...commonReadPermissions,
+    "lead.write", "lead.stage.change", "client.write", "cost.read",
+    "boq.write", "boq.note.write", "boq.price.write", "quote.write",
+    "catalog.price.read", "catalog.write", "catalog.price.write",
+    "supplier.read", "rfq.manage", "activity.write", "handover.manage", "project.code.issue",
+    "fx.manage", "markup.manage", "users.manage", "roles.manage",
+    "configuration.manage", "audit.read", "data.export", "data.export.cost"
+  ],
+  sales_estimator: [
+    ...commonReadPermissions,
+    "lead.write", "lead.stage.change", "client.write", "cost.read",
+    "boq.write", "boq.note.write", "boq.price.write", "quote.write",
+    "catalog.price.read", "catalog.write", "catalog.price.write",
+    "supplier.read", "rfq.manage", "activity.write", "handover.manage", "project.code.issue",
+    "data.export", "data.export.cost"
+  ],
+  engineer: [...commonReadPermissions, "boq.note.write", "activity.write"],
+  viewer: [...commonReadPermissions]
+};
+
+const stages = [
+  { key: "new", label: "New", sortOrder: 10, color: "blue" },
+  { key: "engineering", label: "Engineering", sortOrder: 20, color: "blue" },
+  { key: "costing", label: "Costing", sortOrder: 30, color: "blue" },
+  { key: "quoted", label: "Quoted", sortOrder: 40, color: "green" },
+  { key: "po_received", label: "PO received", sortOrder: 50, color: "green" },
+  { key: "handed_over", label: "Handed over", sortOrder: 60, color: "green" },
+  { key: "stuck", label: "Stuck", sortOrder: 70, color: "red", requiresStuckReason: true },
+  { key: "lost", label: "Lost", sortOrder: 80, color: "blue", requiresLostReason: true }
+] as const;
+
+const leadTypes = [
+  { key: "project", label: "Project", sortOrder: 10, requiredFields: [], defaultChecklist: ["Confirm design objectives", "Confirm scope in and out", "Capture site conditions", "Confirm target timeline"] },
+  { key: "quotation_request", label: "Quotation request", sortOrder: 20, requiredFields: [], defaultChecklist: ["Confirm requested scope", "Confirm quotation deadline", "Confirm quote currency"] },
+  { key: "technical_support", label: "Technical support", sortOrder: 30, requiredFields: [], defaultChecklist: ["Capture reported issue", "Identify affected equipment", "Confirm site and contact"] },
+  { key: "service", label: "Service", sortOrder: 40, requiredFields: [], defaultChecklist: ["Confirm requested service", "Confirm site access", "Agree service schedule"] },
+  { key: "site_visit", label: "Site visit", sortOrder: 50, requiredFields: [], defaultChecklist: ["Confirm visit date and site contact", "Prepare visit checklist", "Record findings"] },
+  { key: "pre_bid", label: "Pre-bid", sortOrder: 60, requiredFields: [], defaultChecklist: ["Record tender reference", "Confirm submission deadline", "Collect bid documents"] },
+  { key: "telemarketing", label: "Telemarketing", sortOrder: 70, requiredFields: [], defaultChecklist: ["Record contact and organization", "Record call outcome", "Schedule follow-up"] }
+];
+
+const currencies = [
+  { code: "PHP", name: "Philippine peso", minorUnit: 2, isBase: true },
+  { code: "USD", name: "US dollar", minorUnit: 2, isBase: false },
+  { code: "EUR", name: "Euro", minorUnit: 2, isBase: false },
+  { code: "SGD", name: "Singapore dollar", minorUnit: 2, isBase: false },
+  { code: "SAR", name: "Saudi riyal", minorUnit: 2, isBase: false }
+] as const;
+
+const leadSources = [
+  { key: "email", label: "Email", sortOrder: 10 },
+  { key: "referral", label: "Referral", sortOrder: 20 },
+  { key: "tender", label: "Tender", sortOrder: 30 },
+  { key: "repeat_client", label: "Repeat client", sortOrder: 40 },
+  { key: "cold_call", label: "Cold call", sortOrder: 50 },
+  { key: "other", label: "Other", sortOrder: 60 }
+] as const;
+
+const units = [
+  { code: "pc", label: "Piece", aliases: ["pc", "pcs"] },
+  { code: "set", label: "Set", aliases: ["set", "sets"] },
+  { code: "length", label: "Length", aliases: ["length", "lenght"] },
+  { code: "lot", label: "Lot", aliases: ["lot"] },
+  { code: "roll", label: "Roll", aliases: ["roll"] },
+  { code: "pack", label: "Pack", aliases: ["pack", "packs"] },
+  { code: "m", label: "Meter", aliases: ["m", "meter", "meters"] }
+] as const;
+
+const seedEffectiveFrom = new Date("2026-12-07T00:00:00.000Z");
+
+async function seed() {
+  const prisma = createPrismaClient();
+
+  try {
+    await prisma.$connect();
+
+    await prisma.$transaction(async (tx) => {
+      await tx.role.createMany({ data: roles.map((role) => ({ ...role })), skipDuplicates: true });
+      await tx.permission.createMany({
+        data: permissions.map(([key, description]) => ({ key, description })),
+        skipDuplicates: true
+      });
+      await tx.currency.createMany({ data: currencies.map((currency) => ({ ...currency })), skipDuplicates: true });
+      await tx.stageDefinition.createMany({ data: stages.map((stage) => ({ ...stage })), skipDuplicates: true });
+      await tx.leadTypeDefinition.createMany({ data: leadTypes, skipDuplicates: true });
+      await tx.leadSourceDefinition.createMany({
+        data: leadSources.map((source) => ({ ...source, isActive: true })),
+        skipDuplicates: true
+      });
+      await tx.unit.createMany({
+        data: units.map(({ code, label }) => ({ code, label })),
+        skipDuplicates: true
+      });
+
+      const roleRows = await tx.role.findMany({
+        where: { key: { in: roles.map((role) => role.key) } },
+        select: { id: true, key: true }
+      });
+      const permissionRows = await tx.permission.findMany({
+        where: { key: { in: permissions.map(([key]) => key) } },
+        select: { id: true, key: true }
+      });
+      const roleIds = new Map(roleRows.map((role) => [role.key, role.id]));
+      const permissionIds = new Map(permissionRows.map((permission) => [permission.key, permission.id]));
+
+      const links = Object.entries(rolePermissions).flatMap(([roleKey, permissionKeys]) => {
+        const roleId = roleIds.get(roleKey);
+        if (!roleId) throw new Error(`Missing seeded role: ${roleKey}`);
+        return permissionKeys.map((permissionKey) => {
+          const permissionId = permissionIds.get(permissionKey);
+          if (!permissionId) throw new Error(`Missing seeded permission: ${permissionKey}`);
+          return { roleId, permissionId };
+        });
+      });
+      await tx.rolePermission.createMany({ data: links, skipDuplicates: true });
+
+      const unitRows = await tx.unit.findMany({
+        where: { code: { in: units.map((unit) => unit.code) } },
+        select: { id: true, code: true }
+      });
+      const unitIds = new Map(unitRows.map((unit) => [unit.code, unit.id]));
+      const aliases = units.flatMap((unit) => {
+        const unitId = unitIds.get(unit.code);
+        if (!unitId) throw new Error(`Missing seeded unit: ${unit.code}`);
+        return unit.aliases.map((alias) => ({
+          unitId,
+          alias,
+          normalizedAlias: alias.trim().toLowerCase()
+        }));
+      });
+      await tx.unitAlias.createMany({ data: aliases, skipDuplicates: true });
+
+      await tx.setting.createMany({
+        data: [
+          { key: "markup_pct", value: 35, effectiveFrom: seedEffectiveFrom },
+          { key: "base_currency", value: "PHP", effectiveFrom: seedEffectiveFrom },
+          { key: "quote_validity_days", value: 30, effectiveFrom: seedEffectiveFrom },
+          { key: "stale_lead_days", value: 14, effectiveFrom: seedEffectiveFrom }
+        ],
+        skipDuplicates: true
+      });
+    });
+
+    const [roleCount, stageCount, leadTypeCount, currencyCount] = await Promise.all([
+      prisma.role.count(), prisma.stageDefinition.count(),
+      prisma.leadTypeDefinition.count(), prisma.currency.count()
+    ]);
+    console.info(`Configuration seed verified: ${roleCount} roles, ${stageCount} stages, ${leadTypeCount} lead types, ${currencyCount} currencies.`);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+void seed().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

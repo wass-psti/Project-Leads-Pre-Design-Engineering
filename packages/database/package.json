@@ -5,14 +5,22 @@
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/src/index.d.ts", "import": "./dist/src/index.js" },
-    "./client": { "types": "./dist/src/client.d.ts", "import": "./dist/src/client.js" }
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    },
+    "./client": {
+      "types": "./dist/src/client.d.ts",
+      "import": "./dist/src/client.js"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "eslint src prisma/seed.ts prisma7.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "db:generate": "prisma generate --config prisma7.config.ts",
+    "db:validate": "prisma validate --config prisma7.config.ts",
+    "db:migrate:baseline": "prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script --config prisma7.config.ts",
     "db:migrate:deploy": "prisma migrate deploy --config prisma7.config.ts",
     "db:migrate:status": "prisma migrate status --config prisma7.config.ts",
     "db:seed": "tsx prisma/seed.ts",

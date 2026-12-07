@@ -7,25 +7,137 @@ datasource db {
   provider = "postgresql"
 }
 
-enum UserStatus { ACTIVE DEACTIVATED @@map("user_status") }
-enum QuoteStatus { DRAFT PENDING_APPROVAL SENT ACCEPTED REJECTED EXPIRED SUPERSEDED @@map("quote_status") }
-enum BoqNoteFlag { NORMAL LOW_INFORMATION @@map("boq_note_flag") }
-enum BoqPriceStatus { PENDING RFQ_SENT PRICED @@map("boq_price_status") }
-enum RfqStatus { DRAFT SENT REPLIED APPLIED CANCELLED @@map("rfq_status") }
-enum PostKind { UPDATE REPLY SYSTEM @@map("post_kind") }
-enum TaskStatus { OPEN IN_PROGRESS BLOCKED DONE CANCELLED @@map("task_status") }
-enum ProjectStatus { HANDED_OVER IN_EXECUTION CLOSED @@map("project_status") }
-enum AttachmentKind { DATASHEET DRAWING QUOTATION PHOTO CORRESPONDENCE OTHER @@map("attachment_kind") }
-enum FileStatus { UPLOADED READY FAILED @@map("file_status") }
-enum ImportRunStatus { DRY_RUN REVIEW RUNNING COMPLETED FAILED ROLLED_BACK @@map("import_run_status") }
-enum ImportIssueSeverity { INFO WARNING ERROR @@map("import_issue_severity") }
-enum EngineeringItemKind { ASSUMPTION RISK OPEN_QUESTION @@map("engineering_item_kind") }
-enum EngineeringItemStatus { OPEN MONITORING RESOLVED CLOSED @@map("engineering_item_status") }
-enum SiteVisitStatus { PLANNED COMPLETED CANCELLED @@map("site_visit_status") }
-enum DeliverableStatus { DRAFT IN_REVIEW APPROVED REJECTED @@map("deliverable_status") }
-enum CalendarEventType { SITE_VISIT PRE_BID KICKOFF QUOTE_FOLLOW_UP OTHER @@map("calendar_event_type") }
-enum PreBidStatus { PREPARING SUBMITTED WON LOST @@map("pre_bid_status") }
-enum QuoteFollowUpStatus { SCHEDULED COMPLETED CANCELLED @@map("quote_follow_up_status") }
+enum UserStatus {
+  ACTIVE
+  DEACTIVATED
+  @@map("user_status")
+}
+enum QuoteStatus {
+  DRAFT
+  PENDING_APPROVAL
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  SUPERSEDED
+  @@map("quote_status")
+}
+enum BoqNoteFlag {
+  NORMAL
+  LOW_INFORMATION
+  @@map("boq_note_flag")
+}
+enum BoqPriceStatus {
+  PENDING
+  RFQ_SENT
+  PRICED
+  @@map("boq_price_status")
+}
+enum RfqStatus {
+  DRAFT
+  SENT
+  REPLIED
+  APPLIED
+  CANCELLED
+  @@map("rfq_status")
+}
+enum PostKind {
+  UPDATE
+  REPLY
+  SYSTEM
+  @@map("post_kind")
+}
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  BLOCKED
+  DONE
+  CANCELLED
+  @@map("task_status")
+}
+enum ProjectStatus {
+  HANDED_OVER
+  IN_EXECUTION
+  CLOSED
+  @@map("project_status")
+}
+enum AttachmentKind {
+  DATASHEET
+  DRAWING
+  QUOTATION
+  PHOTO
+  CORRESPONDENCE
+  OTHER
+  @@map("attachment_kind")
+}
+enum FileStatus {
+  UPLOADED
+  READY
+  FAILED
+  @@map("file_status")
+}
+enum ImportRunStatus {
+  DRY_RUN
+  REVIEW
+  RUNNING
+  COMPLETED
+  FAILED
+  ROLLED_BACK
+  @@map("import_run_status")
+}
+enum ImportIssueSeverity {
+  INFO
+  WARNING
+  ERROR
+  @@map("import_issue_severity")
+}
+enum EngineeringItemKind {
+  ASSUMPTION
+  RISK
+  OPEN_QUESTION
+  @@map("engineering_item_kind")
+}
+enum EngineeringItemStatus {
+  OPEN
+  MONITORING
+  RESOLVED
+  CLOSED
+  @@map("engineering_item_status")
+}
+enum SiteVisitStatus {
+  PLANNED
+  COMPLETED
+  CANCELLED
+  @@map("site_visit_status")
+}
+enum DeliverableStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  @@map("deliverable_status")
+}
+enum CalendarEventType {
+  SITE_VISIT
+  PRE_BID
+  KICKOFF
+  QUOTE_FOLLOW_UP
+  OTHER
+  @@map("calendar_event_type")
+}
+enum PreBidStatus {
+  PREPARING
+  SUBMITTED
+  WON
+  LOST
+  @@map("pre_bid_status")
+}
+enum QuoteFollowUpStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  @@map("quote_follow_up_status")
+}
 
 model Role {
   id          String           @id @default(uuid()) @db.Uuid

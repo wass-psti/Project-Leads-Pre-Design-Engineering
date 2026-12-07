@@ -21,7 +21,7 @@ describe("deterministic pricing (R2, R3)", () => {
       rates: [],
       calculationDate,
       baseCurrencyCode: phpBase,
-      markupPct: "35",
+      globalMarkupPct: "35",
       currencyMinorUnit: 2
     });
 
@@ -78,7 +78,7 @@ describe("deterministic pricing (R2, R3)", () => {
       rates: [],
       calculationDate,
       baseCurrencyCode: phpBase,
-      markupPct: "35",
+      globalMarkupPct: "35",
       currencyMinorUnit: 2
     };
 
