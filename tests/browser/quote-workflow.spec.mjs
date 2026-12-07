@@ -74,11 +74,26 @@ test("CP-PL-PDE-01F quotation draft workspace",async({page,request})=>{
     await expect(page.getByText("Project manager saved.")).toBeVisible();
     await page.getByRole("checkbox",{name:"PO checked against the quote (required)"}).check();
     await expect(page.getByText("Checklist updated.")).toBeVisible();
+    await expect(page.getByRole("checkbox",{name:"PO checked against the quote (required)"})).toBeChecked();
     await expect(page.getByRole("checkbox",{name:"Procurement list issued (required)"})).toBeDisabled();
     await expect(page.getByRole("button",{name:"Hand over to execution"})).toBeDisabled();
     await page.reload();await page.getByRole("tab",{name:"Handover",exact:true}).click();
     await expect(page.getByLabel("Project manager",{exact:true})).toHaveValue(user.id);
     await expect(page.getByRole("checkbox",{name:"PO checked against the quote (required)"})).toBeChecked();
     await expect(page.getByRole("table",{name:"Handover purchase orders"})).toContainText("Checked");
+    // A competing real API mutation makes this browser's version stale.
+    const workspacePath=api+"/leads/"+lead.id+"/handover";
+    const current=await (await request.get(workspacePath,{headers})).json();
+    const competing=await request.patch(workspacePath+"/manager",{headers,data:{leadVersion:current.leadVersion,projectManagerId:user.id}});
+    expect(competing.status()).toBe(200);
+    const review=page.getByRole("checkbox",{name:"PO checked against the quote (required)"});
+    await review.click();
+    await expect(page.getByRole("alert")).toContainText("Lead changed. Reload the handover workspace.");
+    await expect(review).toBeChecked();
+    await expect(review).toBeEnabled();
+    const persisted=await (await request.get(workspacePath,{headers})).json();
+    expect(persisted.checklist.find(item=>item.key==="po_checked").isComplete).toBe(true);
+    await page.reload();await page.getByRole("tab",{name:"Handover",exact:true}).click();
+    await expect(review).toBeChecked();
   });
 });
