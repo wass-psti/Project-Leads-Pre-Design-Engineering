@@ -25,7 +25,8 @@ export function procurementDocumentModel(model:ProcurementModel,commercial:boole
 
 function xml(value:string){
   // Escape data as XML text, never allow formula or markup interpolation.
-  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+  const valid=Array.from(value).filter(character=>{const code=character.codePointAt(0)!;return code===9||code===10||code===13||(code>=32&&code<=0xd7ff)||(code>=0xe000&&code<=0xfffd)||(code>=0x10000&&code<=0x10ffff);}).join("");
+  return valid.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\x27/g,"&apos;");
 }
 const spreadsheetNs="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const relNs="http://schemas.openxmlformats.org/package/2006/relationships";
