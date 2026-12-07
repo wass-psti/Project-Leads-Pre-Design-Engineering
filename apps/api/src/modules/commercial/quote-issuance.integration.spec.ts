@@ -120,4 +120,43 @@ describe.skipIf(!enabled)("CP-PL-PDE-01F issuance and scheduled acceptance",()=>
   await send("/leads/"+otherLead+"/tenders/"+created.id+"/documents/"+uploaded.id+"/download","GET",undefined,404,engineer);
   expect((await db.prisma.preBidSubmission.findUniqueOrThrow({where:{id:String(created.id)}})).documentFileId).toBe(uploaded.fileId);
  },30000);
+
+ it("requires explicit foreign tax and FX, evaluates base-currency approval, invalidates stale draft exports and records rejection",async()=>{
+  const q="/leads/"+otherLead+"/quotes",b="/leads/"+otherLead+"/boq";
+  const orig=await db.prisma.quote.findUniqueOrThrow({where:{id:String(first.id)}});
+  const initial=await send(b);
+  const added=await send(b+"/lines","POST",{version:initial.version,description:"Foreign currency PLC",quantity:"2",unit:"pc",buyingPrice:"150",buyingCurrencyCode:"PHP"},201);
+  const foreign=await send(b+"/currency","PATCH",{version:added.version,currencyCode:"SAR"});
+  const unavailable=await send(q+"/preview","POST",{...draft,leadVersion:foreign.version},201);
+  expect(unavailable.ready).toBe(false);expect(unavailable.blockers).toContain("Configure a tax rule for SAR.");expect(unavailable.blockers).toContain("1 BOQ line(s) need an effective FX rate.");
+  const source="Quote isolated SAR fixture";
+  try{
+   await send(q+"/tax-rules","POST",{currencyCode:"SAR",clientId,name:"Explicit zero tax",ratePct:"0",effectiveFrom:"2026-01-01"},201);
+   await send(b+"/fx","POST",{fromCurrencyCode:"SAR",toCurrencyCode:"PHP",rate:"15",effectiveDate:"2026-11-07",source},201);
+   await send(q+"/policy","POST",{approvalThreshold:"300",followUpDays:[],marginFloorPct:"30"},201);
+   const read=()=>send(q);
+   async function change(row:Data,name:string,extra:Data={},status=201){return send(q+"/"+row.id+"/"+name,"POST",{version:row.version,leadVersion:(await read()).leadVersion,...extra},status);}
+   const preview=await send(q+"/preview","POST",{...draft,leadVersion:(await read()).leadVersion},201);expect(record(record(preview.customerSnapshot).totals).grandTotal).toBe("27.00");expect(record(preview.commercial).marginWarning).toBe(true);
+   let row=record((await send(q,"POST",{...draft,leadVersion:(await read()).leadVersion},201)).quote);
+   await change(row,"send",{contactId},409);
+   row=record((await change(row,"request-approval")).quote);row=record((await change(row,"approve")).quote);
+   await send(b+"/fx","POST",{fromCurrencyCode:"SAR",toCurrencyCode:"PHP",rate:"20",effectiveDate:"2026-12-01",source},201);
+   await send(q+"/"+row.id+"/document/pdf","GET",undefined,409);
+   await change(row,"send",{contactId},409);
+   row=record((await send(q+"/"+row.id,"PATCH",{...draft,leadVersion:(await read()).leadVersion,version:row.version})).quote);
+   expect(record(record(row.customerSnapshot).totals).grandTotal).toBe("20.25");
+   await change(row,"send",{contactId},409);
+   row=record((await change(row,"request-approval")).quote);row=record((await change(row,"approve")).quote);
+   row=record((await change(row,"send",{contactId})).quote);expect(row.status).toBe("SENT");
+   expect((await db.prisma.quote.findUniqueOrThrow({where:{id:String(row.id)}})).fxSnapshot).toMatchObject({baseCurrencyCode:"PHP",quoteCurrencyCode:"SAR"});
+   row=record((await change(row,"decision",{status:"REJECTED",note:"Customer declined"})).quote);expect(row.status).toBe("REJECTED");
+   expect(await db.prisma.quoteFollowUp.count({where:{quoteId:String(row.id)}})).toBe(0);
+   expect((await db.prisma.quote.findUniqueOrThrow({where:{id:String(first.id)}})).fxSnapshot).toEqual(orig.fxSnapshot);
+   expect(await file(first.id,"pdf")).toEqual(issuedPdf);
+  }finally{
+   // Retire only these disposable test rates so existing missing-FX acceptance stays independent.
+   await db.prisma.fxRate.updateMany({where:{source,fromCurrencyCode:"SAR",toCurrencyCode:"PHP"},data:{archivedAt:new Date()}});
+   await send(q+"/policy","POST",{approvalThreshold:null,followUpDays:[3,7,14],marginFloorPct:"20"},201);
+  }
+ },90000);
 });

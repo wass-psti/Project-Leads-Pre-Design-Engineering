@@ -163,11 +163,17 @@ export class QuoteService {
     },{timeout:15000});
   }
   async document(leadId:string,id:string,format:string,actorId?:string){
-    const tx=this.database.prisma;await this.boq.access(tx,actorId);
-    const row=await this.get(tx,leadId,id);
-    if(!row.customerSnapshot)throw new NotFoundException("Original customer quotation content is unavailable.");
-    if(row.sentAt)return this.delivery.download(row.id,format);
-    const file=await renderQuotation(row.quoteNo+"-R"+row.revision,row.customerSnapshot as unknown as CustomerContent,format);
+    const data=await this.database.prisma.$transaction(async tx=>{
+      const access=await this.boq.access(tx,actorId);
+      const row=await this.get(tx,leadId,id);
+      if(!row.customerSnapshot)throw new NotFoundException("Original customer quotation content is unavailable.");
+      if(row.sentAt)return {issued:true as const,id:row.id};
+      const lead=await this.lead(tx,leadId);
+      const {snapshot}=await this.currentDraft(tx,row,lead.version,access.actor);
+      return {issued:false as const,reference:row.quoteNo+"-R"+row.revision,snapshot};
+    },{isolationLevel:"RepeatableRead"});
+    if(data.issued)return this.delivery.download(data.id,format);
+    const file=await renderQuotation(data.reference,data.snapshot,format);
     return {filename:file.filename,mimeType:file.mimeType,contentBase64:file.bytes.toString("base64")};
   }
 
