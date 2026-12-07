@@ -54,3 +54,6 @@ The API is versioned under /api/v1. CP-PL-PDE-01B implements the first complete 
 - Money remains stored as PostgreSQL numeric values and represented as decimal strings at API boundaries.
 - Audit attribution is optional until a real authenticated identity provider is available.
 - No additional authorization guards or role restrictions are introduced by CP-PL-PDE-01B.
+### FR-E4 native site-visit photos
+
+`GET` and multipart `POST /leads/{leadId}/engineering/site-visits/{visitId}/photos` (field `photo`); `GET /leads/{leadId}/engineering/site-visits/{visitId}/photos/{attachmentId}/download` returns an expiring signed URL. All lookups verify lead/visit/attachment association and clean scan state. Maximum 5 MiB; JPEG, PNG and WebP only.

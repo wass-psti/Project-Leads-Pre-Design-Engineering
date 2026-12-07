@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
+import { SiteVisitPhotos } from "@/components/site-visit-photos";
 
 type Person = { id: string; name: string };
 type Counts = { di: number; do: number; ai: number; ao: number };
@@ -165,7 +166,7 @@ export function EngineeringWorkspace({ leadId, users, onLeadChanged }: { leadId:
           <label><span className="field-label">Photo references (HTTPS URL per line)</span><textarea className="form-input" value={visit.photoUrls} onChange={(event) => setVisit({ ...visit, photoUrls: event.target.value })}/></label>
           <div className="flex gap-2"><Button type="submit" disabled={saving}>{visitEdit ? "Save site visit" : "Add site visit"}</Button>{visitEdit && <Button type="button" variant="secondary" onClick={resetVisit}>Cancel edit</Button>}</div>
         </form>
-        <div className="mt-4 space-y-2">{workspace.visits.map((item) => <div className="rounded-md border border-line p-3 text-sm" key={item.id}><div className="flex justify-between gap-3"><p className="font-medium">{manilaDateTime(item.scheduledAt).replace("T"," ")} PHT · {item.status}</p><Button size="sm" variant="secondary" onClick={() => { setVisitEdit(item); setVisit({ scheduledAt: manilaDateTime(item.scheduledAt), status: item.status, findings: item.findings ?? "", checklist: item.checklist?.items ?? [], photoUrls: (item.checklist?.photoUrls ?? []).join("\n") }); }}>Edit visit</Button></div><p className="whitespace-pre-wrap">{item.findings}</p><p className="text-xs text-muted">{item.checklist?.items.filter((entry) => entry.done).length ?? 0}/{item.checklist?.items.length ?? 0} checklist items completed</p>{item.checklist?.photoUrls.map((url,index) => <a className="table-link mr-3" key={url} href={url} target="_blank" rel="noopener noreferrer">Photo reference {index+1}</a>)}</div>)}</div>
+        <div className="mt-4 space-y-2">{workspace.visits.map((item) => <div className="rounded-md border border-line p-3 text-sm" key={item.id}><div className="flex justify-between gap-3"><p className="font-medium">{manilaDateTime(item.scheduledAt).replace("T"," ")} PHT · {item.status}</p><Button size="sm" variant="secondary" onClick={() => { setVisitEdit(item); setVisit({ scheduledAt: manilaDateTime(item.scheduledAt), status: item.status, findings: item.findings ?? "", checklist: item.checklist?.items ?? [], photoUrls: (item.checklist?.photoUrls ?? []).join("\n") }); }}>Edit visit</Button></div><p className="whitespace-pre-wrap">{item.findings}</p><p className="text-xs text-muted">{item.checklist?.items.filter((entry) => entry.done).length ?? 0}/{item.checklist?.items.length ?? 0} checklist items completed</p>{item.checklist?.photoUrls.map((url,index) => <a className="table-link mr-3" key={url} href={url} target="_blank" rel="noopener noreferrer">Photo reference {index+1}</a>)}<SiteVisitPhotos endpoint={endpoint + "/site-visits/" + item.id + "/photos"}/></div>)}</div>
       </Card>
       <Card className="p-4">
         <h3 className="mb-3 font-semibold">Design deliverables and review</h3>

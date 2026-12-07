@@ -16,7 +16,7 @@ export class SitePhotosController {
   }
 
   @Post()
-  @UseInterceptors(FileInterceptor("photo", { limits: { fileSize: photoLimit, files: 1, fields: 0, parts: 1 } }))
+  @UseInterceptors(FileInterceptor("photo", { limits: { fileSize: photoLimit, files: 1, fields: 0, parts: 2 } }))
   upload(@Param("leadId", ParseUUIDPipe) leadId: string, @Param("visitId", ParseUUIDPipe) visitId: string, @UploadedFile() photo: PhotoUpload | undefined, @Headers("x-actor-id") actorId?: string) {
     return this.photos.upload(leadId, visitId, photo, actorId);
   }

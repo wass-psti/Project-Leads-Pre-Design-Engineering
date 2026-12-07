@@ -14,3 +14,7 @@ Source: Master Prompt Project Leads Pre-Design Engineering Application, version 
 No role/permission changes, migrations, new dependencies or training mechanisms. Default template text and suggested BOQ sections are provisional engineering defaults; administrator editing is a later configuration feature. FR-E4 native upload remains explicitly unresolved pending the required S3-compatible provider. FR-E6 is opt-in, not a new global restriction. Existing objectives and scope use the certified lead edit form rather than duplicating validation.
 
 Technical-review creation, revision and approval increment the lead version in the same transaction as the deliverable write, so a stale stage transition cannot bypass a concurrent review reset. Review attribution uses the existing directory and lead-level assignment; it is not authenticated identity proof.
+
+## CP-PL-PDE-01C.1 native photo candidate
+
+Native multipart photo upload and download use the existing StoredFile and Attachment tables. A real ClamD INSTREAM clean result is required before object storage; rejected or unavailable scans do not create READY metadata. S3 Signature V4 grants five-minute download links; the private bucket remains private. External HTTPS references are separate. No production bucket, scanner or credentials have been provisioned. CI uses disposable MinIO and ClamAV with a harmless deterministic test signature; production needs maintained malware definitions, HTTPS endpoints, least-privilege credentials and operational object reconciliation.

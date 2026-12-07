@@ -105,6 +105,13 @@ jobs:
     env:
       CI: "true"
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/plpde?schema=public
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_BUCKET: plpde-ci-photos
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: plpde-ci-only
+      S3_SECRET_ACCESS_KEY: plpde-disposable-ci-only
+      CLAMD_HOST: 127.0.0.1
+      CLAMD_PORT: "3310"
       API_PORT: "4000"
       NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
       NEXT_TELEMETRY_DISABLED: "1"
@@ -142,7 +149,9 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Unit and PostgreSQL integration tests
-        run: pnpm test
+        run: |
+          bash scripts/start-ci-photo-services.sh
+          pnpm test
       - name: Production builds
         run: pnpm build
       - name: Verify inference-only execution
@@ -174,4 +183,7 @@ jobs:
               exit 1
             fi
           done
-          pnpm exec playwright test tests/browser/lead-workflow.spec.mjs --workers=1 --reporter=list
+          pnpm exec playwright test tests/browser/lead-workflow.spec.mjs tests/browser/site-photos.spec.mjs --workers=1 --reporter=list
+      - name: Remove disposable photo services
+        if: always()
+        run: docker rm -f plpde-ci-s3 plpde-ci-scanner 2>/dev/null || true
