@@ -14,18 +14,20 @@ type Client = {
   industry: string | null;
   address: string | null;
   preferredCurrency: { code: string; name: string } | null;
+  preferredLanguage: string | null;
   _count: { contacts: number; sites: number; leads: number };
 };
 type ClientPage = { items: Client[]; page: number; pageSize: number; total: number };
 type Duplicate = { id: string; name: string; industry: string | null; similarityPercent: number };
-type ClientForm = { name: string; industry: string; address: string; notes: string; preferredCurrencyCode: string };
+type ClientForm = { name: string; industry: string; address: string; notes: string; preferredCurrencyCode: string; preferredLanguage: string };
 
 const initialForm: ClientForm = {
   name: "",
   industry: "",
   address: "",
   notes: "",
-  preferredCurrencyCode: "PHP"
+  preferredCurrencyCode: "PHP",
+  preferredLanguage: "en-PH"
 };
 
 export default function ClientsPage() {
@@ -66,7 +68,8 @@ export default function ClientsPage() {
           industry: values.industry || undefined,
           address: values.address || undefined,
           notes: values.notes || undefined,
-          preferredCurrencyCode: values.preferredCurrencyCode || undefined
+          preferredCurrencyCode: values.preferredCurrencyCode || undefined,
+          preferredLanguage: values.preferredLanguage || undefined
         })
       });
       setShowCreate(false);
@@ -119,7 +122,7 @@ export default function ClientsPage() {
             <span className="field-label">Search clients</span>
             <span className="relative block">
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" size={16} />
-              <input className="form-input pl-9" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Client name or industry" />
+              <input className="form-input pl-9" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Client name, industry or notes" />
             </span>
           </label>
           <Button type="submit" variant="secondary"><Search size={15} /> Search</Button>
@@ -141,7 +144,7 @@ export default function ClientsPage() {
         <Card className="overflow-hidden">
           <div className="table-scroll">
             <table className="data-table">
-              <thead><tr><th>Client</th><th>Industry</th><th>Contacts</th><th>Sites</th><th>Leads</th><th>Currency</th></tr></thead>
+              <thead><tr><th>Client</th><th>Industry</th><th>Contacts</th><th>Sites</th><th>Leads</th><th>Currency</th><th>Language</th></tr></thead>
               <tbody>
                 {clients.map((client) => (
                   <tr key={client.id}>
@@ -151,6 +154,7 @@ export default function ClientsPage() {
                     <td className="tabular-nums">{client._count.sites}</td>
                     <td className="tabular-nums">{client._count.leads}</td>
                     <td>{client.preferredCurrency?.code ?? "—"}</td>
+                    <td>{client.preferredLanguage ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -186,6 +190,7 @@ export default function ClientsPage() {
               <label><span className="field-label">Address</span><textarea className="form-input min-h-16" value={form.address} onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))} /></label>
               <label><span className="field-label">Notes</span><textarea className="form-input min-h-20" value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} /></label>
               <label><span className="field-label">Preferred currency</span><select className="form-input" value={form.preferredCurrencyCode} onChange={(event) => setForm((current) => ({ ...current, preferredCurrencyCode: event.target.value }))}><option value="PHP">PHP — Philippine peso</option><option value="USD">USD — US dollar</option><option value="EUR">EUR — Euro</option><option value="SGD">SGD — Singapore dollar</option><option value="SAR">SAR — Saudi riyal</option></select></label>
+              <label><span className="field-label">Preferred language</span><input className="form-input" maxLength={20} value={form.preferredLanguage} onChange={(event) => setForm((current) => ({ ...current, preferredLanguage: event.target.value }))} placeholder="en-PH" /></label>
               {formError && <p className="text-sm text-danger" role="alert">{formError}</p>}
               <div className="flex justify-end gap-2 border-t border-line pt-3">
                 <Button onClick={() => setShowCreate(false)} type="button" variant="secondary">Cancel</Button>

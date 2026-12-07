@@ -44,6 +44,7 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
   let leadId = "";
   let sourceClientId = "";
   let sourceLeadId = "";
+  let siteId = "";
   let database: DatabaseService;
 
   beforeAll(async () => {
@@ -97,10 +98,19 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
       industry: "Food and beverage",
       address: "Mandaue City, Philippines",
       notes: "Initial client record",
-      preferredCurrencyCode: "PHP"
+      preferredCurrencyCode: "PHP",
+      preferredLanguage: "en-PH"
     }, actorId);
     expect(created.status).toBe(201);
     clientId = String(record(created.body).id);
+
+    const unattributed = await send(baseUrl, "/clients", "POST", { name: "Unattributed audit client" });
+    expect(unattributed.status).toBe(201);
+    const unattributedAudit = await database.prisma.auditLog.findFirst({
+      where: { entityId: String(record(unattributed.body).id) },
+      orderBy: { createdAt: "desc" }
+    });
+    expect(unattributedAudit?.actorId).toBeNull();
 
     const duplicate = await send(baseUrl, "/clients/duplicate-check", "POST", {
       name: "Northgate Feedmil"
@@ -127,7 +137,14 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
       longitude: 123.9223
     }, actorId);
     expect(site.status).toBe(201);
-    const siteId = String(record(site.body).id);
+    siteId = String(record(site.body).id);
+
+    const updatedSite = await send(baseUrl, `/clients/${clientId}/sites/${siteId}`, "PATCH", {
+      version: 1,
+      name: "Main plant",
+      address: "Mandaue City, Cebu, Philippines"
+    }, actorId);
+    expect(updatedSite.status).toBe(200);
 
     const updatedContact = await send(
       baseUrl,
@@ -152,6 +169,7 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect((client.contacts as unknown[]).length).toBe(1);
     expect((client.sites as unknown[]).length).toBe(1);
     expect(client.preferredCurrencyCode).toBe("PHP");
+    expect(client.preferredLanguage).toBe("en-PH");
     expect(siteId).toBeTruthy();
   });
 
@@ -167,11 +185,43 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect(Array.isArray(leadType.defaultChecklist)).toBe(true);
     expect(source.key).toBe("referral");
 
+    const incompleteProject = await send(baseUrl, "/leads", "POST", {
+      name: "Incomplete project",
+      clientId,
+      typeKey: "project",
+      sourceKey: "referral",
+      assignees: [{ userId: actorId, roleOnLead: "lead engineer" }]
+    }, actorId);
+    expect(incompleteProject.status).toBe(400);
+    expect((record(incompleteProject.body).missing as string[]).includes("Design objectives")).toBe(true);
+
+    const siteVisitGate = await send(baseUrl, "/leads", "POST", {
+      name: "Site visit costing gate",
+      clientId,
+      typeKey: "site_visit",
+      sourceKey: "email",
+      siteId,
+      timelineStart: "2026-12-12",
+      assignees: [{ userId: actorId, roleOnLead: "lead engineer" }]
+    }, actorId);
+    expect(siteVisitGate.status).toBe(201);
+    const missingObjectives = await send(baseUrl, `/leads/${record(siteVisitGate.body).id}/stage`, "POST", {
+      version: 1,
+      stageKey: "costing"
+    }, actorId);
+    expect(missingObjectives.status).toBe(409);
+    expect((record(missingObjectives.body).missing as string[]).some((item) => item.includes("design objectives"))).toBe(true);
+
     const created = await send(baseUrl, "/leads", "POST", {
       name: "Northgate dosing line",
       clientId,
       typeKey: "project",
       sourceKey: "referral",
+      designObjectives: "Upgrade the dosing control system and document the operating requirements.",
+      scopeIn: "Control panel and field instrumentation",
+      scopeOut: "Civil works",
+      timelineStart: "2026-12-15",
+      timelineEnd: "2027-02-15",
       assignees: [{ userId: actorId, roleOnLead: "lead engineer" }]
     }, actorId);
     expect(created.status).toBe(201);
@@ -190,15 +240,9 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect(duplicate.status).toBe(201);
     expect((record(duplicate.body).duplicates as unknown[]).length).toBeGreaterThan(0);
 
-    const missingObjectives = await send(baseUrl, `/leads/${leadId}/stage`, "POST", {
-      stageKey: "costing"
-    }, actorId);
-    expect(missingObjectives.status).toBe(409);
-    expect((record(missingObjectives.body).missing as string[]).some((item) => item.includes("design objectives"))).toBe(true);
-
     const updated = await send(baseUrl, `/leads/${leadId}`, "PATCH", {
       version: 1,
-      designObjectives: "Upgrade the dosing control system and document the operating requirements.",
+      designObjectives: "Confirm the dosing control system upgrade and operating requirements.",
       scopeIn: "Control panel and field instrumentation",
       scopeOut: "Civil works"
     }, actorId);
@@ -212,6 +256,7 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect(staleUpdate.status).toBe(409);
 
     const costing = await send(baseUrl, `/leads/${leadId}/stage`, "POST", {
+      version: 2,
       stageKey: "costing",
       reason: "Design objectives and assignee confirmed"
     }, actorId);
@@ -219,17 +264,38 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect(record(record(costing.body).stage).key).toBe("costing");
 
     const quotedGate = await send(baseUrl, `/leads/${leadId}/stage`, "POST", {
+      version: 3,
       stageKey: "quoted"
     }, actorId);
     expect(quotedGate.status).toBe(409);
     expect((record(quotedGate.body).missing as string[]).some((item) => item.includes("Send a quote"))).toBe(true);
 
+    const poGate = await send(baseUrl, `/leads/${leadId}/stage`, "POST", {
+      version: 3,
+      stageKey: "po_received"
+    }, actorId);
+    expect(poGate.status).toBe(409);
+
+    const handoverGate = await send(baseUrl, `/leads/${leadId}/stage`, "POST", {
+      version: 3,
+      stageKey: "handed_over"
+    }, actorId);
+    expect(handoverGate.status).toBe(409);
+
+    const lostGate = await send(baseUrl, `/leads/${leadId}/stage`, "POST", {
+      version: 3,
+      stageKey: "lost"
+    }, actorId);
+    expect(lostGate.status).toBe(409);
+
     const stuckGate = await send(baseUrl, `/leads/${leadId}/stage`, "POST", {
+      version: 3,
       stageKey: "stuck"
     }, actorId);
     expect(stuckGate.status).toBe(409);
 
     const stuck = await send(baseUrl, `/leads/${leadId}/stage`, "POST", {
+      version: 3,
       stageKey: "stuck",
       stuckReason: "Waiting for confirmed plant shutdown window",
       stuckOwnerId: actorId,
@@ -239,6 +305,7 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect(record(record(stuck.body).stage).key).toBe("stuck");
 
     const reassigned = await send(baseUrl, `/leads/${leadId}/assignees`, "PUT", {
+      version: 4,
       assignees: [
         { userId: actorId, roleOnLead: "sales" },
         { userId: replacementId, roleOnLead: "lead engineer" }
@@ -249,11 +316,18 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect((record(reassigned.body).assignees as unknown[]).length).toBe(2);
 
     const finalAssignment = await send(baseUrl, `/leads/${leadId}/assignees`, "PUT", {
+      version: 5,
       assignees: [{ userId: replacementId, roleOnLead: "lead engineer" }],
       reason: "Transfer lead ownership"
     }, actorId);
     expect(finalAssignment.status).toBe(200);
     expect((record(finalAssignment.body).assignmentHistory as unknown[]).length).toBeGreaterThanOrEqual(4);
+
+    const staleAssignment = await send(baseUrl, `/leads/${leadId}/assignees`, "PUT", {
+      version: 5,
+      assignees: [{ userId: replacementId, roleOnLead: "lead engineer" }]
+    }, actorId);
+    expect(staleAssignment.status).toBe(409);
 
     const savedView = await send(baseUrl, `/users/${actorId}/saved-views`, "POST", {
       name: "My stuck projects",
@@ -277,7 +351,8 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
 
     const sourceClient = await send(baseUrl, "/clients", "POST", {
       name: "Northgate Feedmil",
-      industry: "Food and beverage"
+      industry: "Food and beverage",
+      preferredLanguage: "en-US"
     }, actorId);
     expect(sourceClient.status).toBe(201);
     sourceClientId = String(record(sourceClient.body).id);
@@ -293,19 +368,31 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
       address: "Lapu-Lapu City, Philippines"
     }, actorId);
     expect(sourceSite.status).toBe(201);
+    const sourceSiteId = String(record(sourceSite.body).id);
 
     const sourceLead = await send(baseUrl, "/leads", "POST", {
       name: "Secondary plant assessment",
       clientId: sourceClientId,
       typeKey: "site_visit",
       sourceKey: "email",
+      siteId: sourceSiteId,
+      timelineStart: "2026-12-20",
       assignees: [{ userId: actorId, roleOnLead: "sales" }]
     }, actorId);
     expect(sourceLead.status).toBe(201);
     sourceLeadId = String(record(sourceLead.body).id);
 
+    const staleMerge = await send(baseUrl, `/clients/${sourceClientId}/merge`, "POST", {
+      targetClientId: clientId,
+      sourceVersion: 1,
+      targetVersion: 99
+    }, actorId);
+    expect(staleMerge.status).toBe(409);
+
     const merge = await send(baseUrl, `/clients/${sourceClientId}/merge`, "POST", {
-      targetClientId: clientId
+      targetClientId: clientId,
+      sourceVersion: 1,
+      targetVersion: 1
     }, actorId);
     expect(merge.status).toBe(201);
     expect(record(record(merge.body).moved).leads).toBe(1);
@@ -316,7 +403,8 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     expect(record(movedLead.body).clientId).toBe(clientId);
     const mergedClient = await send(baseUrl, `/clients/${clientId}`);
     expect(record(mergedClient.body).metrics).toBeTruthy();
-    expect(Number(record(record(mergedClient.body).metrics).leadCount)).toBe(2);
+    expect(Number(record(record(mergedClient.body).metrics).leadCount)).toBe(3);
+    expect(record(mergedClient.body).preferredLanguage).toBe("en-PH");
 
     const mergeAudit = await database.prisma.auditLog.findFirst({
       where: { action: "client.merged", entityId: clientId },
@@ -330,6 +418,11 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
         clientId,
         typeKey: "project",
         sourceKey: "email",
+        designObjectives: "Confirm the project objectives.",
+        scopeIn: "Panel design",
+        scopeOut: "Civil works",
+        timelineStart: "2026-12-20",
+        timelineEnd: "2027-01-20",
         assignees: [{ userId: actorId, roleOnLead: "sales" }]
       }, actorId),
       send(baseUrl, "/leads", "POST", {
@@ -337,18 +430,70 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
         clientId,
         typeKey: "project",
         sourceKey: "email",
+        designObjectives: "Confirm the project objectives.",
+        scopeIn: "Panel design",
+        scopeOut: "Civil works",
+        timelineStart: "2026-12-20",
+        timelineEnd: "2027-01-20",
         assignees: [{ userId: actorId, roleOnLead: "sales" }]
       }, actorId)
     ]);
     expect(concurrent.map((item) => item.status)).toEqual([201, 201]);
     const numbers = concurrent.map((item) => String(record(item.body).leadNo));
     expect(new Set(numbers).size).toBe(2);
+
+    await database.prisma.task.updateMany({
+      where: { leadId, assignedToId: null, archivedAt: null, status: "OPEN" },
+      data: { assignedToId: actorId }
+    });
+    const workload = await send(baseUrl, "/users/workload?discipline=PLC");
+    expect(workload.status).toBe(200);
+    const workloadItems = record(workload.body).items as Array<Record<string, unknown>>;
+    expect(workloadItems.every((item) => (item.disciplineTags as string[]).includes("PLC"))).toBe(true);
+    const actorWorkload = workloadItems.find((item) => item.id === actorId);
+    expect(Number(actorWorkload?.openLeadCount)).toBeGreaterThan(0);
+    expect(Number(actorWorkload?.openTaskCount)).toBeGreaterThan(0);
+
+    const bulkItems = concurrent.map((item) => ({
+      leadId: String(record(item.body).id),
+      version: Number(record(item.body).version)
+    }));
+    const bulkAssignment = await send(baseUrl, "/leads/bulk/assign", "POST", {
+      items: bulkItems,
+      assignee: { userId: replacementId, roleOnLead: "estimator" },
+      reason: "Bulk assignment acceptance"
+    }, actorId);
+    expect(bulkAssignment.status).toBe(201);
+    expect(Number(record(bulkAssignment.body).updatedCount)).toBe(2);
+
+    const refreshedBulkLeads = await Promise.all(bulkItems.map((item) => send(baseUrl, `/leads/${item.leadId}`)));
+    const bulkStage = await send(baseUrl, "/leads/bulk/stage", "POST", {
+      items: refreshedBulkLeads.map((item) => ({
+        leadId: String(record(item.body).id),
+        version: Number(record(item.body).version)
+      })),
+      stageKey: "costing",
+      reason: "Bulk costing acceptance"
+    }, actorId);
+    expect(bulkStage.status).toBe(201);
+    expect(Number(record(bulkStage.body).updatedCount)).toBe(2);
+
+    const afterBulkStage = await Promise.all(bulkItems.map((item) => send(baseUrl, `/leads/${item.leadId}`)));
+    const blockedBulkStage = await send(baseUrl, "/leads/bulk/stage", "POST", {
+      items: afterBulkStage.map((item) => ({
+        leadId: String(record(item.body).id),
+        version: Number(record(item.body).version)
+      })),
+      stageKey: "quoted"
+    }, actorId);
+    expect(Number(record(blockedBulkStage.body).failedCount)).toBe(2);
   });
 
   it("requires reassignment before deactivation and preserves historical attribution", async () => {
     const blocked = await send(baseUrl, `/users/${actorId}/deactivate`, "POST", {}, actorId);
     expect(blocked.status).toBe(409);
     expect((record(blocked.body).openLeads as unknown[]).length).toBeGreaterThan(0);
+    expect((record(blocked.body).openTasks as unknown[]).length).toBeGreaterThan(0);
 
     const deactivated = await send(baseUrl, `/users/${actorId}/deactivate`, "POST", {
       reassignToUserId: replacementId
@@ -365,5 +510,10 @@ describe.skipIf(!integrationEnabled)("CP-PL-PDE-01B client and lead workflow", (
     const history = record(lead.body).assignmentHistory as Array<Record<string, unknown>>;
     expect(history.some((entry) => record(entry.user).id === actorId)).toBe(true);
     expect(history.some((entry) => record(entry.user).id === replacementId)).toBe(true);
+
+    const reassignedTask = await database.prisma.task.findFirst({
+      where: { leadId, assignedToId: replacementId, archivedAt: null, status: "OPEN" }
+    });
+    expect(reassignedTask).not.toBeNull();
   });
 });

@@ -1,24 +1,45 @@
 # API module contract map
 
-The generated NestJS document currently exposes the implemented health endpoint. The following versioned resource groups are approved module boundaries; their CRUD operations are added with their functional milestones and are not represented as working endpoints yet.
+The API is versioned under /api/v1. CP-PL-PDE-01B implements the first complete client and lead-management workflow in the existing NestJS modular monolith.
+
+## Implemented in CP-PL-PDE-01B
+
+| Module | Endpoints | Functional requirements |
+|---|---|---|
+| Leads | GET/POST /leads, GET/PATCH /leads/{id}, POST /leads/duplicate-check | FR-A1–A5, FR-A7 |
+| Bulk lead actions | POST /leads/bulk/assign, POST /leads/bulk/stage | FR-A6 |
+| Assignments | PUT /leads/{id}/assignees | FR-D1 |
+| Lead checklist | PATCH /leads/{id}/tasks/{taskId} | FR-A2 |
+| Pipeline | GET/POST /stages, PATCH /stages/{id}, POST /leads/{id}/stage | FR-C1–C3 |
+| Lead configuration | GET/POST /lead-types, PATCH /lead-types/{id}, GET /lead-sources, GET/POST /lost-reasons, PATCH /lost-reasons/{id} | FR-A2, FR-C1–C3 |
+| Clients | GET/POST /clients, GET/PATCH /clients/{id}, POST /clients/duplicate-check, POST /clients/{id}/merge | FR-B1–B3 |
+| Contacts and sites | POST/PATCH/DELETE /clients/{id}/contacts/{contactId}, POST/PATCH/DELETE /clients/{id}/sites/{siteId} | FR-B1 |
+| Team directory | GET/POST /users, PATCH /users/{id}, POST /users/{id}/deactivate | FR-D3 |
+| Saved views | GET/POST /users/{id}/saved-views | FR-A4 |
+| Workload | GET /users/workload?discipline={tag} | FR-D2 |
+
+## Later module boundaries
 
 | Module | Planned resource group | Source requirements |
 |---|---|---|
-| A — Leads | `/api/v1/leads` | FR-A1–A7 |
-| B — Clients | `/api/v1/clients`, `/contacts`, `/sites` | FR-B1–B3 |
-| C — Pipeline | `/api/v1/stages`, `/leads/{id}/stage` | FR-C1–C4 |
-| D — Assignment | `/api/v1/leads/{id}/assignees`, `/workload` | FR-D1–D3 |
-| E — Engineering | `/api/v1/leads/{id}/engineering`, `/assumptions`, `/risks`, `/questions` | FR-E1–E6 |
-| F — BOQ | `/api/v1/leads/{id}/boq-lines` | FR-F1–F9, R1–R3 |
-| G — Quotes | `/api/v1/leads/{id}/quotes`, `/quotes/{id}` | FR-G1–G9 |
-| H — Activity | `/api/v1/leads/{id}/posts`, `/posts/{id}` | FR-H1–H6 |
-| I — Documents | `/api/v1/documents` | FR-I1–I3 |
-| J — Tasks | `/api/v1/leads/{id}/tasks`, `/tasks/{id}` | FR-J1–J3 |
-| K — Catalog | `/api/v1/products` | FR-K1–K5 |
-| L — Suppliers | `/api/v1/suppliers` | FR-L1–L3 |
-| M — RFQs | `/api/v1/rfqs` | FR-M1–M7 |
-| N — Handover | `/api/v1/handovers`, `/projects` | FR-N1–N9, R4 |
-| O — Reporting | `/api/v1/dashboards`, `/reports` | FR-O1–O6 |
-| P — Administration | `/api/v1/admin/users`, `/config`, `/fx-rates`, `/markup`, `/audit-log`, `/import-runs` | FR-P1–P7 |
+| E — Engineering | /leads/{id}/engineering, /assumptions, /risks, /questions | FR-E1–E6 |
+| F — BOQ | /leads/{id}/boq-lines | FR-F1–F9, R1–R3 |
+| G — Quotes | /leads/{id}/quotes, /quotes/{id} | FR-G1–G9 |
+| H — Activity | /leads/{id}/posts, /posts/{id} | FR-H1–H6 |
+| I — Documents | /documents | FR-I1–I3 |
+| J — Tasks | /leads/{id}/tasks, /tasks/{id} | FR-J1–J3 |
+| K — Catalog | /products | FR-K1–K5 |
+| L — Suppliers | /suppliers | FR-L1–L3 |
+| M — RFQs | /rfqs | FR-M1–M7 |
+| N — Handover | /handovers, /projects | FR-N1–N9, R4 |
+| O — Reporting | /dashboards, /reports | FR-O1–O6 |
+| P — Administration | /admin/users, /config, /fx-rates, /markup, /audit-log, /import-runs | FR-P1–P7 |
 
-Contract conventions: JSON, `/api/v1`, decimal strings for money, currency codes on every amount, structured validation errors, version-based conditional updates, HTTP 409 for stale writes and idempotency keys for duplicate-sensitive operations.
+## Contract conventions
+
+- JSON payloads and structured validation errors.
+- Optimistic version values on editable client, lead, assignment and stage records.
+- HTTP 409 for stale writes and stage-gate failures.
+- Money remains stored as PostgreSQL numeric values and represented as decimal strings at API boundaries.
+- Audit attribution is optional until a real authenticated identity provider is available.
+- No additional authorization guards or role restrictions are introduced by CP-PL-PDE-01B.

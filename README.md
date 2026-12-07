@@ -27,9 +27,9 @@ scripts/               Repository quality checks
 
 ## Current implementation boundary
 
-CP-PL-PDE-01A establishes the repository, application shells, module boundaries, shared contracts, database model, configuration seeds, deterministic pricing foundation and automated verification.
+CP-PL-PDE-01A established the repository, application shells, module boundaries, shared contracts, the 55-model database foundation, configuration seeds and deterministic pricing foundation.
 
-The functional lead, BOQ, quote, supplier and handover workflows are implemented in subsequent milestones. The current web screen intentionally contains no fabricated lead records.
+CP-PL-PDE-01B implements client/contact/site management, duplicate checks, configurable lead intake, lead registry views and filters, saved views, bulk actions, pipeline gates, assignment history and team workload. BOQ, quotes, suppliers, engineering and handover remain subsequent functional modules.
 
 ## Commands
 
@@ -63,4 +63,4 @@ The master prompt is authoritative. R1–R5, FR identifiers and AC identifiers r
 - The delivery branch is `main`.
 - No local development setup is required from the user.
 - No model training, fine-tuning, gradient descent or backpropagation paths are part of this application.
-- No additional roles or authorization restrictions are introduced by this foundation milestone.
+- No additional roles or authorization restrictions are introduced by CP-PL-PDE-01B.

@@ -148,6 +148,7 @@ export default function LeadDetailPage() {
       await apiFetch(`/leads/${leadId}/stage`, {
         method: "POST",
         body: JSON.stringify({
+          version: lead.version,
           stageKey,
           reason: stageReason || undefined,
           stuckReason: stuckReason || undefined,
@@ -160,7 +161,7 @@ export default function LeadDetailPage() {
     } catch (reason) {
       if (reason instanceof ApiError) {
         const payload = reason.payload as { missing?: string[] } | null;
-        setStageError(payload?.missing?.join(" ") ?? reason.message);
+        setStageError([reason.message, ...(payload?.missing ?? [])].filter(Boolean).join(" "));
       } else {
         setStageError(reason instanceof Error ? reason.message : "Couldn't change the stage.");
       }
@@ -176,7 +177,7 @@ export default function LeadDetailPage() {
     try {
       await apiFetch(`/leads/${leadId}/assignees`, {
         method: "PUT",
-        body: JSON.stringify({ assignees: selectedAssignees, reason: assignmentReason || undefined })
+        body: JSON.stringify({ version: lead?.version, assignees: selectedAssignees, reason: assignmentReason || undefined })
       });
       setAssignmentReason("");
       setNotice("Assignments saved.");

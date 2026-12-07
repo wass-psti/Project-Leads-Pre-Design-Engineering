@@ -6,7 +6,6 @@ import {
 } from "@nestjs/common";
 import { normalizeName, similarityRatio } from "@plpde/domain";
 import type { Prisma } from "@plpde/database";
-import type { Prisma } from "@plpde/database";
 import { DatabaseService } from "../../database/database.module.js";
 import {
   ClientDuplicateCheckDto,
@@ -38,7 +37,9 @@ export class ClientsService {
             OR: [
               { name: { contains: search, mode: "insensitive" as const } },
               { normalizedName: { contains: normalizeName(search), mode: "insensitive" as const } },
-              { industry: { contains: search, mode: "insensitive" as const } }
+              { industry: { contains: search, mode: "insensitive" as const } },
+              { address: { contains: search, mode: "insensitive" as const } },
+              { notes: { contains: search, mode: "insensitive" as const } }
             ]
           }
         : {})

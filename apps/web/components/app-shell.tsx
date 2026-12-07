@@ -60,7 +60,7 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
     label: "People",
     items: [
       { label: "Team directory", href: "/settings/users", icon: Users },
-      { label: "Team workload", href: "/workload", icon: Users, disabled: true }
+      { label: "Team workload", href: "/workload", icon: Users }
     ]
   },
   { label: "Administration", items: [{ label: "Settings", href: "/settings/lead-types", icon: Settings }] }
@@ -79,9 +79,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       const stillActive = directory.some((user) => user.id === savedId);
       if (savedId && stillActive) {
         setOperatorId(savedId);
-      } else if (!savedId && directory.length === 1) {
-        setOperatorId(directory[0].id);
-        window.localStorage.setItem("plpde.operatorId", directory[0].id);
       } else if (savedId && !stillActive) {
         setOperatorId("");
         window.localStorage.removeItem("plpde.operatorId");
@@ -162,7 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="font-medium text-ink">Project Leads</span>
           </div>
           <label className="operator-select">
-            <span>Working as</span>
+            <span>Audit attribution (optional)</span>
             <select
               aria-label="Current operator for audit attribution"
               value={operatorId}

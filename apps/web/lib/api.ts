@@ -15,10 +15,17 @@ const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/ap
 function errorMessage(payload: unknown, fallback: string): string {
   if (!payload || typeof payload !== "object") return fallback;
   const value = payload as { message?: unknown; detail?: unknown; missing?: unknown };
-  if (Array.isArray(value.message)) return value.message.join(", ");
-  if (typeof value.message === "string") return value.message;
-  if (typeof value.detail === "string") return value.detail;
-  if (Array.isArray(value.missing)) return value.missing.join(" ");
+  const message = Array.isArray(value.message)
+    ? value.message.join(", ")
+    : typeof value.message === "string"
+      ? value.message
+      : typeof value.detail === "string"
+        ? value.detail
+        : "";
+  const missing = Array.isArray(value.missing) ? value.missing.join(" ") : "";
+  if (message && missing) return `${message} ${missing}`;
+  if (message) return message;
+  if (missing) return missing;
   return fallback;
 }
 

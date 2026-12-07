@@ -74,6 +74,10 @@ function completeness(lead: {
   scopeIn: string | null;
   scopeOut: string | null;
   siteId: string | null;
+  contactId: string | null;
+  description: string | null;
+  standards: string | null;
+  priority: string;
   assignees: Array<unknown>;
   type: { requiredFields: string[] } | null;
 }) {
@@ -90,15 +94,22 @@ function completeness(lead: {
     timelineStart: { label: "Timeline start", present: Boolean(lead.timelineStart) },
     timelineEnd: { label: "Timeline end", present: Boolean(lead.timelineEnd) },
     dueDate: { label: "Due date", present: Boolean(lead.dueDate) },
-    siteId: { label: "Site", present: Boolean(lead.siteId) }
+    siteId: { label: "Site", present: Boolean(lead.siteId) },
+    contactId: { label: "Client contact", present: Boolean(lead.contactId) },
+    description: { label: "Description", present: Boolean(lead.description?.trim()) },
+    standards: { label: "Applicable standards", present: Boolean(lead.standards?.trim()) },
+    priority: { label: "Priority", present: Boolean(lead.priority?.trim()) }
   };
-
+  const baselineFields = new Set(["name", "clientId", "typeKey", "sourceKey", "assignees", "designObjectives", "timelineStart", "timelineEnd"]);
   for (const field of lead.type?.requiredFields ?? []) {
+    if (baselineFields.has(field)) continue;
     const definition = fieldLabels[field];
     if (definition && !definition.present) missing.add(definition.label);
   }
-
-  const total = 4 + (lead.type?.requiredFields ?? []).filter((field) => field in fieldLabels && !["designObjectives", "timelineStart", "timelineEnd"].includes(field)).length;
+  const additionalRequiredFields = new Set(
+    (lead.type?.requiredFields ?? []).filter((field) => field in fieldLabels && !baselineFields.has(field))
+  );
+  const total = 4 + additionalRequiredFields.size;
   return {
     complete: Math.max(0, total - missing.size),
     total,
@@ -147,7 +158,17 @@ export class LeadsService {
             OR: [
               { name: { contains: search, mode: "insensitive" } },
               { leadNo: { contains: search, mode: "insensitive" } },
-              { client: { is: { name: { contains: search, mode: "insensitive" } } } },
+              { description: { contains: search, mode: "insensitive" } },
+              { designObjectives: { contains: search, mode: "insensitive" } },
+              { scopeIn: { contains: search, mode: "insensitive" } },
+              { scopeOut: { contains: search, mode: "insensitive" } },
+              { standards: { contains: search, mode: "insensitive" } },
+              { client: { is: { OR: [
+                { name: { contains: search, mode: "insensitive" } },
+                { industry: { contains: search, mode: "insensitive" } },
+                { address: { contains: search, mode: "insensitive" } },
+                { notes: { contains: search, mode: "insensitive" } }
+              ] } } },
               { boqLines: { some: { OR: [
                 { description: { contains: search, mode: "insensitive" } },
                 { modelPartNo: { contains: search, mode: "insensitive" } },
@@ -262,7 +283,8 @@ export class LeadsService {
         clientId: client.id,
         typeKey: type.key,
         sourceKey: source.key,
-        assignees: input.assignees
+        assignees: input.assignees,
+        priority: input.priority ?? "normal"
       });
       if (missingFields.length) {
         throw new BadRequestException({

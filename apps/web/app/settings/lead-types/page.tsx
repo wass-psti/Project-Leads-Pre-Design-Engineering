@@ -117,7 +117,7 @@ export default function LeadSettingsPage() {
             {config?.leadTypes.map((type) => (
               <section className="rounded-md border border-line p-3" key={type.id}>
                 <div className="mb-2 flex items-center justify-between"><h3 className="font-semibold">{type.label}</h3><span className="text-xs text-muted">{type.key}</span></div>
-                <label><span className="field-label">Required fields (comma-separated)</span><input className="form-input" value={requiredFields[type.id] ?? ""} onChange={(event) => setRequiredFields((current) => ({ ...current, [type.id]: event.target.value }))} /></label>
+                <label><span className="field-label">Required fields (comma-separated)</span><input className="form-input" value={requiredFields[type.id] ?? ""} onChange={(event) => setRequiredFields((current) => ({ ...current, [type.id]: event.target.value }))} /><span className="field-help">Supported fields: name, clientId, typeKey, sourceKey, assignees, designObjectives, scopeIn, scopeOut, dueDate, timelineStart, timelineEnd, siteId, contactId, description, standards, priority. These editable settings are enforced at lead intake.</span></label>
                 <label className="mt-3 block"><span className="field-label">Default checklist (one item per line)</span><textarea className="form-input min-h-28" value={checklists[type.id] ?? ""} onChange={(event) => setChecklists((current) => ({ ...current, [type.id]: event.target.value }))} /></label>
                 <div className="mt-3 flex justify-end"><Button disabled={savingId === type.id} onClick={() => void saveLeadType(type)} size="sm"><Save size={14} /> Save defaults</Button></div>
               </section>

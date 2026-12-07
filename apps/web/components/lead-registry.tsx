@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowRight, CalendarDays, Columns3, List, Plus, Search, Save, Timer, Workflow, X } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Columns3, List, Plus, Search, Save, Timer, Workflow, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,6 +17,7 @@ type ClientOption = { id: string; name: string };
 type Lead = {
   id: string;
   leadNo: string;
+  version: number;
   name: string;
   client: ClientOption | null;
   stage: Stage;
@@ -38,6 +39,12 @@ type IntakeConfiguration = {
 };
 type DuplicateLead = { id: string; leadNo: string; name: string; stage: string; similarityPercent: number };
 type SavedView = { id: string; name: string; configuration: Record<string, unknown>; isDefault: boolean };
+type BulkActionResult = {
+  updatedCount: number;
+  failedCount: number;
+  results: Array<{ leadId: string; status: string; message?: string; missing?: string[] }>;
+};
+type ClientLeadOptions = { contacts: Array<{ id: string; name: string }>; sites: Array<{ id: string; name: string }> };
 
 type LeadForm = {
   name: string;
@@ -50,6 +57,13 @@ type LeadForm = {
   timelineStart: string;
   timelineEnd: string;
   designObjectives: string;
+  description: string;
+  priority: string;
+  contactId: string;
+  siteId: string;
+  scopeIn: string;
+  scopeOut: string;
+  standards: string;
 };
 
 const emptyForm: LeadForm = {
@@ -62,8 +76,19 @@ const emptyForm: LeadForm = {
   dueDate: "",
   timelineStart: "",
   timelineEnd: "",
-  designObjectives: ""
+  designObjectives: "",
+  description: "",
+  priority: "normal",
+  contactId: "",
+  siteId: "",
+  scopeIn: "",
+  scopeOut: "",
+  standards: ""
 };
+
+function dateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
 
 function displayDate(value?: string | null) {
   if (!value) return "Not scheduled";
@@ -108,6 +133,18 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
   const [pendingCreate, setPendingCreate] = useState<LeadForm | null>(null);
   const [savedViewName, setSavedViewName] = useState("");
   const [savingView, setSavingView] = useState(false);
+  const [clientOptions, setClientOptions] = useState<ClientLeadOptions>({ contacts: [], sites: [] });
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+  const [bulkAssigneeId, setBulkAssigneeId] = useState("");
+  const [bulkRole, setBulkRole] = useState("contributor");
+  const [bulkStageKey, setBulkStageKey] = useState("");
+  const [bulkStageReason, setBulkStageReason] = useState("");
+  const [bulkStuckReason, setBulkStuckReason] = useState("");
+  const [bulkStuckOwnerId, setBulkStuckOwnerId] = useState("");
+  const [bulkLostReasonId, setBulkLostReasonId] = useState("");
+  const [bulkWorking, setBulkWorking] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 
   useEffect(() => {
     setOperatorId(window.localStorage.getItem("plpde.operatorId") ?? "");
@@ -134,6 +171,7 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
         apiFetch<DirectoryUser[]>("/users")
       ]);
       setLeads(leadPage.items);
+      setSelectedLeadIds([]);
       setConfiguration(config);
       setClients(clientPage.items);
       setUsers(directory);
@@ -147,6 +185,22 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!form.clientId) {
+      setClientOptions({ contacts: [], sites: [] });
+      return;
+    }
+    let active = true;
+    void apiFetch<ClientLeadOptions>(`/clients/${form.clientId}`)
+      .then((client) => {
+        if (active) setClientOptions({ contacts: client.contacts, sites: client.sites });
+      })
+      .catch(() => {
+        if (active) setClientOptions({ contacts: [], sites: [] });
+      });
+    return () => { active = false; };
+  }, [form.clientId]);
 
   useEffect(() => {
     if (!operatorId) {
@@ -184,7 +238,14 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
           dueDate: values.dueDate || undefined,
           timelineStart: values.timelineStart || undefined,
           timelineEnd: values.timelineEnd || undefined,
-          designObjectives: values.designObjectives || undefined
+          designObjectives: values.designObjectives || undefined,
+          description: values.description || undefined,
+          priority: values.priority,
+          contactId: values.contactId || undefined,
+          siteId: values.siteId || undefined,
+          scopeIn: values.scopeIn || undefined,
+          scopeOut: values.scopeOut || undefined,
+          standards: values.standards || undefined
         })
       });
       window.location.assign(`/leads/${created.id}`);
@@ -257,7 +318,119 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
     }));
   }
 
+  function exportSelected() {
+    if (!selectedLeads.length) return;
+    const rows = [
+      ["Lead number", "Lead name", "Client", "Type", "Source", "Stage", "Assignees", "Due date", "Completeness"],
+      ...selectedLeads.map((item) => [
+        item.leadNo, item.name, item.client?.name ?? "", item.type?.label ?? "", item.source?.label ?? "",
+        item.stage.label, item.assignees.map((assignment) => assignment.user.name).join("; "),
+        item.dueDate ?? "", `${item.completeness.percent}%`
+      ])
+    ];
+    const csv = rows.map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "selected-leads.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function bulkAssign() {
+    if (!bulkAssigneeId || !selectedLeads.length) return;
+    setBulkWorking(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await apiFetch<BulkActionResult>("/leads/bulk/assign", {
+        method: "POST",
+        body: JSON.stringify({
+          items: selectedLeads.map((item) => ({ leadId: item.id, version: item.version })),
+          assignee: { userId: bulkAssigneeId, roleOnLead: bulkRole },
+          reason: "Bulk assignment from lead registry"
+        })
+      });
+      const failureMessage = result.results.filter((item) => item.status === "failed").map((item) => item.message ?? item.leadId).join(" ");
+      setNotice(`${result.updatedCount} lead(s) updated; ${result.failedCount} failed.`);
+      await load();
+      if (failureMessage) setError(failureMessage);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Couldn't assign the selected leads.");
+    } finally {
+      setBulkWorking(false);
+    }
+  }
+
+  async function bulkChangeStage() {
+    if (!bulkStageKey || !selectedLeads.length) return;
+    setBulkWorking(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await apiFetch<BulkActionResult>("/leads/bulk/stage", {
+        method: "POST",
+        body: JSON.stringify({
+          items: selectedLeads.map((item) => ({ leadId: item.id, version: item.version })),
+          stageKey: bulkStageKey,
+          reason: bulkStageReason || "Bulk stage change",
+          stuckReason: bulkStuckReason || undefined,
+          stuckOwnerId: bulkStuckOwnerId || undefined,
+          lostReasonId: bulkLostReasonId || undefined
+        })
+      });
+      const failureMessage = result.results
+        .filter((item) => item.status === "failed")
+        .map((item) => [item.message, ...(item.missing ?? [])].filter(Boolean).join(" "))
+        .join(" ");
+      setNotice(`${result.updatedCount} lead(s) updated; ${result.failedCount} failed.`);
+      await load();
+      if (failureMessage) setError(failureMessage);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Couldn't change the selected lead stages.");
+    } finally {
+      setBulkWorking(false);
+    }
+  }
+
+  function toggleAllVisible(checked: boolean) {
+    setSelectedLeadIds(checked ? leads.map((item) => item.id) : []);
+  }
+
+  function toggleLeadSelection(leadId: string, checked: boolean) {
+    setSelectedLeadIds((current) => checked
+      ? [...new Set([...current, leadId])]
+      : current.filter((id) => id !== leadId));
+  }
+
   const title = view === "kanban" ? "Pipeline" : "All leads";
+  const selectedType = configuration?.leadTypes.find((type) => type.key === form.typeKey);
+  const isRequired = (field: string) => Boolean(selectedType?.requiredFields.includes(field));
+  const selectedLeads = leads.filter((item) => selectedLeadIds.includes(item.id));
+  const calendarDays = useMemo(() => {
+    const firstDay = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+    const gridStart = new Date(firstDay.getFullYear(), firstDay.getMonth(), 1 - firstDay.getDay());
+    return Array.from({ length: 42 }, (_, index) => new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index));
+  }, [calendarMonth]);
+  const dueLeadsByDate = useMemo(() => {
+    const grouped = new Map<string, Lead[]>();
+    for (const item of leads) {
+      if (!item.dueDate) continue;
+      const key = item.dueDate.slice(0, 10);
+      grouped.set(key, [...(grouped.get(key) ?? []), item]);
+    }
+    return grouped;
+  }, [leads]);
+  const timelineBounds = useMemo(() => {
+    const timestamps = leads.flatMap((item) => [item.timelineStart, item.timelineEnd])
+      .filter((value): value is string => Boolean(value))
+      .map((value) => new Date(value).getTime())
+      .filter(Number.isFinite);
+    if (!timestamps.length) return null;
+    const minimum = Math.min(...timestamps);
+    const maximum = Math.max(...timestamps);
+    return { minimum, maximum: Math.max(maximum, minimum + 86400000) };
+  }, [leads]);
 
   return (
     <AppShell>
@@ -393,7 +566,58 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
         {!operatorId && <p className="mt-2 text-xs text-muted">Select a team member in the top bar to save personal views and attribute changes.</p>}
       </Card>
 
+      {notice && <div className="mb-4 rounded-md border border-success/30 bg-success-background p-3 text-sm text-success" role="status">{notice}</div>}
       {error && <div className="mb-4 rounded-md border border-danger/30 bg-danger-background p-3 text-sm text-danger" role="alert">{error}</div>}
+      {view === "table" && !loading && (
+        <Card className="mb-4 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div><h2 className="font-semibold">Bulk actions</h2><p className="text-xs text-muted">{selectedLeadIds.length} lead(s) selected from the current result page</p></div>
+            <Button size="sm" variant="secondary" disabled={!selectedLeads.length} onClick={exportSelected}>Export selected CSV</Button>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            <section className="rounded-md border border-line p-3">
+              <h3 className="mb-2 text-sm font-semibold">Assign selected leads</h3>
+              <div className="flex flex-wrap gap-2">
+                <select className="form-input min-w-44 flex-1" value={bulkAssigneeId} onChange={(event) => setBulkAssigneeId(event.target.value)}>
+                  <option value="">Select team member</option>
+                  {users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}
+                </select>
+                <select className="form-input min-w-36" value={bulkRole} onChange={(event) => setBulkRole(event.target.value)}>
+                  <option value="contributor">Contributor</option><option value="lead engineer">Lead engineer</option>
+                  <option value="estimator">Estimator</option><option value="sales">Sales</option>
+                  <option value="support">Support</option><option value="project manager">Project manager</option>
+                </select>
+                <Button disabled={!selectedLeads.length || !bulkAssigneeId || bulkWorking} onClick={() => void bulkAssign()}>Assign</Button>
+              </div>
+              <p className="mt-2 text-xs text-muted">The selected person is added to each lead. Existing assignees are retained.</p>
+            </section>
+            <section className="rounded-md border border-line p-3">
+              <h3 className="mb-2 text-sm font-semibold">Change selected stages</h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <select className="form-input" value={bulkStageKey} onChange={(event) => setBulkStageKey(event.target.value)}>
+                  <option value="">Select destination stage</option>
+                  {configuration?.stages.map((stage) => <option key={stage.id} value={stage.key}>{stage.label}</option>)}
+                </select>
+                <input className="form-input" value={bulkStageReason} onChange={(event) => setBulkStageReason(event.target.value)} placeholder="Reason (optional)" />
+                {bulkStageKey === "stuck" && <>
+                  <input className="form-input" value={bulkStuckReason} onChange={(event) => setBulkStuckReason(event.target.value)} placeholder="Stuck reason" />
+                  <select className="form-input" value={bulkStuckOwnerId} onChange={(event) => setBulkStuckOwnerId(event.target.value)}>
+                    <option value="">Select stuck owner</option>
+                    {users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}
+                  </select>
+                </>}
+                {bulkStageKey === "lost" && <select className="form-input" value={bulkLostReasonId} onChange={(event) => setBulkLostReasonId(event.target.value)}>
+                  <option value="">Select lost reason</option>
+                  {configuration?.lostReasons.map((reason) => <option key={reason.id} value={reason.id}>{reason.label}</option>)}
+                </select>}
+              </div>
+              <div className="mt-2 flex justify-end"><Button disabled={!selectedLeads.length || !bulkStageKey || bulkWorking} onClick={() => void bulkChangeStage()}>Apply stage change</Button></div>
+              <p className="mt-2 text-xs text-muted">Each lead is checked against the normal server-side stage gates. Failed records remain unchanged.</p>
+            </section>
+          </div>
+        </Card>
+      )}
+
       {loading ? (
         <Card className="p-8 text-center text-sm text-muted">Loading lead records…</Card>
       ) : leads.length === 0 ? (
@@ -409,10 +633,11 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
             <Card className="overflow-hidden">
               <div className="table-scroll">
                 <table className="data-table">
-                  <thead><tr><th>Lead</th><th>Client</th><th>Type</th><th>Assignees</th><th>Stage</th><th>Due date</th><th>Completeness</th></tr></thead>
+                  <thead><tr><th><input aria-label="Select all visible leads" type="checkbox" checked={leads.length > 0 && leads.every((item) => selectedLeadIds.includes(item.id))} onChange={(event) => toggleAllVisible(event.target.checked)} /></th><th>Lead</th><th>Client</th><th>Type</th><th>Assignees</th><th>Stage</th><th>Due date</th><th>Completeness</th></tr></thead>
                   <tbody>
                     {leads.map((lead) => (
                       <tr key={lead.id}>
+                        <td><input aria-label={`Select ${lead.name}`} type="checkbox" checked={selectedLeadIds.includes(lead.id)} onChange={(event) => toggleLeadSelection(lead.id, event.target.checked)} /></td>
                         <td><Link className="table-link" href={`/leads/${lead.id}`}>{lead.name}</Link><div className="text-xs text-muted">{lead.leadNo}</div></td>
                         <td>{lead.client?.name ?? <span className="italic text-muted">Missing client</span>}</td>
                         <td>{lead.type?.label ?? "—"}</td>
@@ -456,16 +681,27 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
 
           {view === "calendar" && (
             <Card className="p-4">
-              <h2 className="mb-3 font-heading text-lg font-semibold">Due date calendar</h2>
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {[...leads].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999")).map((lead) => (
-                  <Link className="calendar-item" href={`/leads/${lead.id}`} key={lead.id}>
-                    <div className="text-xs font-semibold text-accent">{displayDate(lead.dueDate)}</div>
-                    <div className="mt-1 font-semibold text-ink">{lead.name}</div>
-                    <div className="mt-1 text-xs text-muted">{lead.client?.name ?? "Missing client"}</div>
-                    <div className="mt-2"><StageChip stage={lead.stage} /></div>
-                  </Link>
-                ))}
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="font-heading text-lg font-semibold">{calendarMonth.toLocaleDateString("en-PH", { month: "long", year: "numeric" })}</h2>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="secondary" aria-label="Previous month" onClick={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}><ChevronLeft size={15} /></Button>
+                  <Button size="sm" variant="secondary" aria-label="Next month" onClick={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}><ChevronRight size={15} /></Button>
+                </div>
+              </div>
+              <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-muted">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div key={day} className="py-2">{day}</div>)}</div>
+              <div className="grid grid-cols-7 gap-2">
+                {calendarDays.map((day) => {
+                  const key = dateKey(day);
+                  const dayLeads = dueLeadsByDate.get(key) ?? [];
+                  const inMonth = day.getMonth() === calendarMonth.getMonth();
+                  return <div className={inMonth ? "min-h-28 rounded-md border border-line p-2" : "min-h-28 rounded-md border border-line bg-background p-2 text-muted"} key={key}>
+                    <div className="mb-2 text-xs font-semibold">{day.getDate()}</div>
+                    <div className="space-y-1">
+                      {dayLeads.slice(0, 3).map((item) => <Link className="block truncate rounded bg-accent-background px-1.5 py-1 text-[11px] text-accent" href={`/leads/${item.id}`} key={item.id}>{item.name}</Link>)}
+                      {dayLeads.length > 3 && <span className="text-[10px] text-muted">+{dayLeads.length - 3} more</span>}
+                    </div>
+                  </div>;
+                })}
               </div>
             </Card>
           )}
@@ -474,20 +710,25 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
             <Card className="p-4">
               <h2 className="mb-4 font-heading text-lg font-semibold">Lead timeline</h2>
               <div className="space-y-4">
-                {leads.map((lead) => (
-                  <div className="timeline-row" key={lead.id}>
+                {leads.map((item) => {
+                  const start = item.timelineStart ? new Date(item.timelineStart).getTime() : null;
+                  const end = item.timelineEnd ? new Date(item.timelineEnd).getTime() : start;
+                  const range = timelineBounds ? timelineBounds.maximum - timelineBounds.minimum : 1;
+                  const left = start !== null && timelineBounds ? Math.max(0, Math.min(100, ((start - timelineBounds.minimum) / range) * 100)) : 0;
+                  const width = start !== null && end !== null && timelineBounds ? Math.max(2, Math.min(100 - left, ((Math.max(end, start + 86400000) - start) / range) * 100)) : 0;
+                  return <div className="timeline-row" key={item.id}>
                     <div className="min-w-52">
-                      <Link className="table-link" href={`/leads/${lead.id}`}>{lead.name}</Link>
-                      <div className="text-xs text-muted">{lead.client?.name ?? "Missing client"}</div>
+                      <Link className="table-link" href={`/leads/${item.id}`}>{item.name}</Link>
+                      <div className="text-xs text-muted">{item.client?.name ?? "Missing client"}</div>
                     </div>
                     <div className="flex-1">
-                      {lead.timelineStart && lead.timelineEnd ? (
-                        <div className="timeline-track"><div className="timeline-bar" title={`${displayDate(lead.timelineStart)} – ${displayDate(lead.timelineEnd)}`} /></div>
-                      ) : <span className="text-xs italic text-muted">Timeline dates not set</span>}
+                      {start !== null && end !== null ? <div className="relative h-3 rounded-full bg-background">
+                        <div className="absolute inset-y-0 rounded-full bg-accent" style={{ left: `${left}%`, width: `${width}%` }} title={`${displayDate(item.timelineStart)} – ${displayDate(item.timelineEnd)}`} />
+                      </div> : <span className="text-xs italic text-muted">Timeline dates not set</span>}
                     </div>
-                    <div className="min-w-40 text-right text-xs text-muted">{displayDate(lead.timelineStart)} – {displayDate(lead.timelineEnd)}</div>
-                  </div>
-                ))}
+                    <div className="min-w-40 text-right text-xs text-muted">{displayDate(item.timelineStart)} – {displayDate(item.timelineEnd)}</div>
+                  </div>;
+                })}
               </div>
             </Card>
           )}
@@ -518,7 +759,7 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
             )}
             <form className="space-y-3" onSubmit={submitLead}>
               <label><span className="field-label">Lead name *</span><input autoFocus className="form-input" maxLength={240} required value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} /></label>
-              <label><span className="field-label">Client *</span><select className="form-input" required value={form.clientId} onChange={(event) => setForm((current) => ({ ...current, clientId: event.target.value }))}><option value="">Select client</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+              <label><span className="field-label">Client *</span><select className="form-input" required value={form.clientId} onChange={(event) => setForm((current) => ({ ...current, clientId: event.target.value, contactId: "", siteId: "" }))}><option value="">Select client</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label><span className="field-label">Lead type *</span><select className="form-input" required value={form.typeKey} onChange={(event) => setForm((current) => ({ ...current, typeKey: event.target.value }))}>{configuration?.leadTypes.map((type) => <option key={type.id} value={type.key}>{type.label}</option>)}</select></label>
                 <label><span className="field-label">Lead source *</span><select className="form-input" required value={form.sourceKey} onChange={(event) => setForm((current) => ({ ...current, sourceKey: event.target.value }))}>{configuration?.leadSources.map((source) => <option key={source.id} value={source.key}>{source.label}</option>)}</select></label>
@@ -527,11 +768,22 @@ export function LeadRegistry({ defaultView = "table" }: { defaultView?: ViewMode
                 <label><span className="field-label">First assignee *</span><select className="form-input" required value={form.assigneeId} onChange={(event) => setForm((current) => ({ ...current, assigneeId: event.target.value }))}><option value="">Select team member</option>{users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}</select></label>
                 <label><span className="field-label">Role on lead</span><select className="form-input" value={form.roleOnLead} onChange={(event) => setForm((current) => ({ ...current, roleOnLead: event.target.value }))}><option value="lead engineer">Lead engineer</option><option value="estimator">Estimator</option><option value="sales">Sales</option><option value="support">Support</option><option value="project manager">Project manager</option></select></label>
               </div>
-              <label><span className="field-label">Design objectives</span><textarea className="form-input min-h-20" value={form.designObjectives} onChange={(event) => setForm((current) => ({ ...current, designObjectives: event.target.value }))} /></label>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <label><span className="field-label">Due date</span><input className="form-input" type="date" value={form.dueDate} onChange={(event) => setForm((current) => ({ ...current, dueDate: event.target.value }))} /></label>
-                <label><span className="field-label">Timeline start</span><input className="form-input" type="date" value={form.timelineStart} onChange={(event) => setForm((current) => ({ ...current, timelineStart: event.target.value }))} /></label>
-                <label><span className="field-label">Timeline end</span><input className="form-input" type="date" value={form.timelineEnd} onChange={(event) => setForm((current) => ({ ...current, timelineEnd: event.target.value }))} /></label>
+              <label><span className="field-label">Design objectives{isRequired("designObjectives") ? " *" : ""}</span><textarea className="form-input min-h-20" required={isRequired("designObjectives")} value={form.designObjectives} onChange={(event) => setForm((current) => ({ ...current, designObjectives: event.target.value }))} /></label>
+              <label><span className="field-label">Description{isRequired("description") ? " *" : ""}</span><textarea className="form-input min-h-16" required={isRequired("description")} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} /></label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label><span className="field-label">Scope in{isRequired("scopeIn") ? " *" : ""}</span><textarea className="form-input min-h-16" required={isRequired("scopeIn")} value={form.scopeIn} onChange={(event) => setForm((current) => ({ ...current, scopeIn: event.target.value }))} /></label>
+                <label><span className="field-label">Scope out{isRequired("scopeOut") ? " *" : ""}</span><textarea className="form-input min-h-16" required={isRequired("scopeOut")} value={form.scopeOut} onChange={(event) => setForm((current) => ({ ...current, scopeOut: event.target.value }))} /></label>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label><span className="field-label">Client contact{isRequired("contactId") ? " *" : ""}</span><select className="form-input" required={isRequired("contactId")} value={form.contactId} onChange={(event) => setForm((current) => ({ ...current, contactId: event.target.value }))}><option value="">No contact selected</option>{clientOptions.contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}</select></label>
+                <label><span className="field-label">Client site{isRequired("siteId") ? " *" : ""}</span><select className="form-input" required={isRequired("siteId")} value={form.siteId} onChange={(event) => setForm((current) => ({ ...current, siteId: event.target.value }))}><option value="">Select site</option>{clientOptions.sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}</select></label>
+              </div>
+              <label><span className="field-label">Applicable standards{isRequired("standards") ? " *" : ""}</span><textarea className="form-input min-h-16" required={isRequired("standards")} value={form.standards} onChange={(event) => setForm((current) => ({ ...current, standards: event.target.value }))} /></label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                <label><span className="field-label">Due date{isRequired("dueDate") ? " *" : ""}</span><input className="form-input" required={isRequired("dueDate")} type="date" value={form.dueDate} onChange={(event) => setForm((current) => ({ ...current, dueDate: event.target.value }))} /></label>
+                <label><span className="field-label">Timeline start{isRequired("timelineStart") ? " *" : ""}</span><input className="form-input" required={isRequired("timelineStart")} type="date" value={form.timelineStart} onChange={(event) => setForm((current) => ({ ...current, timelineStart: event.target.value }))} /></label>
+                <label><span className="field-label">Timeline end{isRequired("timelineEnd") ? " *" : ""}</span><input className="form-input" required={isRequired("timelineEnd")} type="date" value={form.timelineEnd} onChange={(event) => setForm((current) => ({ ...current, timelineEnd: event.target.value }))} /></label>
+                <label><span className="field-label">Priority{isRequired("priority") ? " *" : ""}</span><select className="form-input" required={isRequired("priority")} value={form.priority} onChange={(event) => setForm((current) => ({ ...current, priority: event.target.value }))}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
               </div>
               {formError && <p className="text-sm text-danger" role="alert">{formError}</p>}
               <div className="flex justify-end gap-2 border-t border-line pt-3">
