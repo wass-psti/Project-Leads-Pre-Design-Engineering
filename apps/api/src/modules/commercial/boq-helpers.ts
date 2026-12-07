@@ -7,7 +7,10 @@ export function decimalText(value: string, field: string, allowZero: boolean, in
   const text = value.trim();
   const pattern = new RegExp("^[0-9]{1," + integerDigits + "}(?:\\.[0-9]{1," + fractionalDigits + "})?$");
   if (!pattern.test(text) || (!allowZero && !/[1-9]/.test(text))) throw new BadRequestException(field + " must be a valid " + (allowZero ? "nonnegative" : "positive") + " decimal.");
-  return text;
+  const [whole, fraction] = text.split(".");
+  const normalized = (whole ?? "0").replace(/^0+(?=\d)/, "");
+  const decimals = fraction?.replace(/0+$/, "");
+  return decimals ? normalized + "." + decimals : normalized;
 }
 
 export function noteFlag(note: string | null): "LOW_INFORMATION" | "NORMAL" {

@@ -6,6 +6,7 @@ import { ArrowLeft, Save, Users } from "lucide-react";
 import { useParams } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { EngineeringWorkspace } from "@/components/engineering-workspace";
+import { BoqWorkspace } from "@/components/boq-workspace";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -61,7 +62,7 @@ export default function LeadDetailPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "engineering" | "checklist" | "history" | "quotes">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "engineering" | "boq" | "checklist" | "history" | "quotes">("overview");
   const [form, setForm] = useState({
     name: "", designObjectives: "", dueDate: "", timelineStart: "", timelineEnd: "",
     scopeIn: "", scopeOut: "", standards: "", priority: "normal"
@@ -225,7 +226,7 @@ export default function LeadDetailPage() {
   if (!lead) return <AppShell><Card className="p-8"><p className="text-sm text-danger">{error || "Lead not found."}</p><Link className="table-link mt-3 inline-block" href="/leads">Back to leads</Link></Card></AppShell>;
 
   const doneTasks = lead.tasks.filter((task) => task.status === "DONE").length;
-  const tabs = [["overview", "Overview"], ["engineering", "Engineering"], ["checklist", `Checklist · ${doneTasks}/${lead.tasks.length}`], ["history", "History"], ["quotes", `Quotes · ${lead.quotes.length}`]] as const;
+  const tabs = [["overview", "Overview"], ["engineering", "Engineering"], ["boq", "BOQ"], ["checklist", `Checklist · ${doneTasks}/${lead.tasks.length}`], ["history", "History"], ["quotes", `Quotes · ${lead.quotes.length}`]] as const;
 
   return (
     <AppShell>
@@ -316,6 +317,8 @@ export default function LeadDetailPage() {
           setLead((current) => current ? { ...current, version, standards } : current);
           setForm((current) => ({ ...current, standards: standards ?? "" }));
         }}/>}
+
+        {activeTab === "boq" && <BoqWorkspace leadId={leadId} onLeadChanged={(version) => setLead((current) => current ? { ...current, version } : current)}/>}
 
         {activeTab === "checklist" && (
           <section>

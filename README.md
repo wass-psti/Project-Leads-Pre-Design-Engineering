@@ -64,3 +64,5 @@ The master prompt is authoritative. R1–R5, FR identifiers and AC identifiers r
 - No local development setup is required from the user.
 - No model training, fine-tuning, gradient descent or backpropagation paths are part of this application.
 - No additional roles or authorization restrictions are introduced by CP-PL-PDE-01B.
+
+CP-PL-PDE-01D adds the BOQ workspace and server-authoritative pricing candidate. Synthetic costing verification requires the disposable CI database and explicit PLPDE_SYNTHETIC_COSTING=true. Production commercial costing access is not enabled by audit attribution; authenticated identity integration is required.
