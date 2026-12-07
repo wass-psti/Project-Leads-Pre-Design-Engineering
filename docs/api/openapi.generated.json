@@ -1255,6 +1255,76 @@
           "Engineering workspace"
         ]
       }
+    },
+    "/api/v1/leads/{leadId}/engineering/site-visits/{visitId}/photos": {
+      "get": {
+        "operationId": "SitePhotosController_list",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Site visit photos"
+        ]
+      },
+      "post": {
+        "operationId": "SitePhotosController_upload",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Site visit photos"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/engineering/site-visits/{visitId}/photos/{attachmentId}/download": {
+      "get": {
+        "operationId": "SitePhotosController_download",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Site visit photos"
+        ]
+      }
     }
   },
   "info": {
