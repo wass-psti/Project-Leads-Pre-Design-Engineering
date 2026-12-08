@@ -1,0 +1,32 @@
+name: CP-PL-PDE-01H-UAT release candidate
+on:
+  pull_request:
+    branches: [main]
+    paths: ['Dockerfile', '.dockerignore', 'scripts/uat-preflight*', '.github/workflows/uat-release.yml', 'apps/**', 'packages/**', 'pnpm-lock.yaml', 'package.json']
+  push:
+    branches: [main]
+    paths: ['Dockerfile', '.dockerignore', 'scripts/uat-preflight*', '.github/workflows/uat-release.yml', 'apps/**', 'packages/**', 'pnpm-lock.yaml', 'package.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build pinned Node candidate with Poppler
+        run: docker build --build-arg RELEASE_SHA="$(git rev-parse HEAD)" --tag plpde-uat-candidate .
+      - name: Verify artifact and revision offline
+        run: |
+          set -euo pipefail
+          test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' plpde-uat-candidate)" = "$(git rev-parse HEAD)"
+          docker run --rm --network none plpde-uat-candidate
+          docker run --rm --network none plpde-uat-candidate node -e 'if(process.version!=="v24.22.3")process.exit(1)'
+          docker run --rm --network none -v "$PWD/scripts/uat-preflight.test.mjs:/app/scripts/uat-preflight.test.mjs:ro" plpde-uat-candidate node --test scripts/uat-preflight.test.mjs
+      - name: Verify candidate cannot certify operational identity
+        run: |
+          set -euo pipefail
+          if docker run --rm --network none -e EXPECTED_RELEASE_SHA="$(git rev-parse HEAD)" plpde-uat-candidate node scripts/uat-preflight.mjs --check; then
+            echo "Unactivated candidate must not report operational readiness"; exit 1
+          fi

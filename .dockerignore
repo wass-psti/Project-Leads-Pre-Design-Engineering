@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.next
+**/generated
+**/coverage
+**/.env*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.log
+.git
+.github
+.pnpm-store
+playwright-report
+test-results
