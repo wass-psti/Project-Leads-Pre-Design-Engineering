@@ -1,0 +1,2121 @@
+{
+  "baselineRevision": "b0eadbad62614ff2e58aba4b02fa8e27358c1571",
+  "crmReferenceRevision": "44b21ad1ff5cd0d71439dc0047439cc8391061b3",
+  "schema": "project_leads",
+  "status": "unapplied",
+  "sourceMigrations": [
+    {
+      "name": "20261207000000_initial",
+      "blob": "0888a05eb14a5efb394ef25b06efe2873e29b694"
+    },
+    {
+      "name": "20261207030000_currency_uuid_identity",
+      "blob": "e46d6d1b6a23865d2c9cae50a3fba2270df3cbfa"
+    },
+    {
+      "name": "20261207110000_client_preferred_language",
+      "blob": "ccbccb4877150edef786bb7dfd6d2b40eee82566"
+    },
+    {
+      "name": "20261207180000_product_brand_identity",
+      "blob": "4bf6cf11a24a9bb80788590d41a7ab8ad53f8690"
+    },
+    {
+      "name": "20261207190000_quote_customer_snapshot",
+      "blob": "1b70c97e223b42eecf1aa4ce21068e474fc9c671"
+    },
+    {
+      "name": "20261207193000_task_start_date",
+      "blob": "63d517e4ea6c2ba54616248401786cb0f211bea1"
+    },
+    {
+      "name": "20261207194000_document_extracted_text",
+      "blob": "a375f2bb9dd0a4a61df23a8ae6e6797b87681185"
+    }
+  ],
+  "models": [
+    {
+      "model": "Role",
+      "table": "roles",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Permission",
+      "table": "permissions",
+      "schema": "project_leads"
+    },
+    {
+      "model": "RolePermission",
+      "table": "role_permissions",
+      "schema": "project_leads"
+    },
+    {
+      "model": "User",
+      "table": "users",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Currency",
+      "table": "currencies",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Client",
+      "table": "clients",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Contact",
+      "table": "contacts",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Site",
+      "table": "sites",
+      "schema": "project_leads"
+    },
+    {
+      "model": "StageDefinition",
+      "table": "stage_definitions",
+      "schema": "project_leads"
+    },
+    {
+      "model": "LeadTypeDefinition",
+      "table": "lead_type_definitions",
+      "schema": "project_leads"
+    },
+    {
+      "model": "LeadSourceDefinition",
+      "table": "lead_source_definitions",
+      "schema": "project_leads"
+    },
+    {
+      "model": "LostReason",
+      "table": "lost_reasons",
+      "schema": "project_leads"
+    },
+    {
+      "model": "DisciplineTemplate",
+      "table": "discipline_templates",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Lead",
+      "table": "leads",
+      "schema": "project_leads"
+    },
+    {
+      "model": "LeadAssignee",
+      "table": "lead_assignees",
+      "schema": "project_leads"
+    },
+    {
+      "model": "LeadAssignmentHistory",
+      "table": "lead_assignment_history",
+      "schema": "project_leads"
+    },
+    {
+      "model": "StageHistory",
+      "table": "stage_history",
+      "schema": "project_leads"
+    },
+    {
+      "model": "EngineeringRegisterItem",
+      "table": "engineering_register_items",
+      "schema": "project_leads"
+    },
+    {
+      "model": "SiteVisit",
+      "table": "site_visits",
+      "schema": "project_leads"
+    },
+    {
+      "model": "DesignDeliverable",
+      "table": "design_deliverables",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Unit",
+      "table": "units",
+      "schema": "project_leads"
+    },
+    {
+      "model": "UnitAlias",
+      "table": "unit_aliases",
+      "schema": "project_leads"
+    },
+    {
+      "model": "BoqLine",
+      "table": "boq_lines",
+      "schema": "project_leads"
+    },
+    {
+      "model": "ProductCategory",
+      "table": "product_categories",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Product",
+      "table": "products",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Supplier",
+      "table": "suppliers",
+      "schema": "project_leads"
+    },
+    {
+      "model": "SupplierProduct",
+      "table": "supplier_products",
+      "schema": "project_leads"
+    },
+    {
+      "model": "SupplierContact",
+      "table": "supplier_contacts",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Quote",
+      "table": "quotes",
+      "schema": "project_leads"
+    },
+    {
+      "model": "QuoteLine",
+      "table": "quote_lines",
+      "schema": "project_leads"
+    },
+    {
+      "model": "FxRate",
+      "table": "fx_rates",
+      "schema": "project_leads"
+    },
+    {
+      "model": "TaxRule",
+      "table": "tax_rules",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Rfq",
+      "table": "rfqs",
+      "schema": "project_leads"
+    },
+    {
+      "model": "RfqLine",
+      "table": "rfq_lines",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Post",
+      "table": "posts",
+      "schema": "project_leads"
+    },
+    {
+      "model": "PostMention",
+      "table": "post_mentions",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Reaction",
+      "table": "reactions",
+      "schema": "project_leads"
+    },
+    {
+      "model": "StoredFile",
+      "table": "stored_files",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Attachment",
+      "table": "attachments",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Task",
+      "table": "tasks",
+      "schema": "project_leads"
+    },
+    {
+      "model": "CalendarEvent",
+      "table": "calendar_events",
+      "schema": "project_leads"
+    },
+    {
+      "model": "QuoteFollowUp",
+      "table": "quote_follow_ups",
+      "schema": "project_leads"
+    },
+    {
+      "model": "PreBidSubmission",
+      "table": "pre_bid_submissions",
+      "schema": "project_leads"
+    },
+    {
+      "model": "PurchaseOrder",
+      "table": "purchase_orders",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Handover",
+      "table": "handovers",
+      "schema": "project_leads"
+    },
+    {
+      "model": "ChecklistItemDef",
+      "table": "checklist_item_defs",
+      "schema": "project_leads"
+    },
+    {
+      "model": "HandoverChecklistItem",
+      "table": "handover_checklist_items",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Project",
+      "table": "projects",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Notification",
+      "table": "notifications",
+      "schema": "project_leads"
+    },
+    {
+      "model": "AuditLog",
+      "table": "audit_logs",
+      "schema": "project_leads"
+    },
+    {
+      "model": "Setting",
+      "table": "settings",
+      "schema": "project_leads"
+    },
+    {
+      "model": "SavedView",
+      "table": "saved_views",
+      "schema": "project_leads"
+    },
+    {
+      "model": "ImportRun",
+      "table": "import_runs",
+      "schema": "project_leads"
+    },
+    {
+      "model": "ImportIssue",
+      "table": "import_issues",
+      "schema": "project_leads"
+    },
+    {
+      "model": "IdempotencyRecord",
+      "table": "idempotency_records",
+      "schema": "project_leads"
+    }
+  ],
+  "operations": [
+    {
+      "id": "HealthController_getHealth",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "roles": [],
+      "area": "Platform",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_list",
+      "method": "GET",
+      "path": "/api/v1/clients",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_create",
+      "method": "POST",
+      "path": "/api/v1/clients",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_checkDuplicates",
+      "method": "POST",
+      "path": "/api/v1/clients/duplicate-check",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_getById",
+      "method": "GET",
+      "path": "/api/v1/clients/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_update",
+      "method": "PATCH",
+      "path": "/api/v1/clients/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_archive",
+      "method": "DELETE",
+      "path": "/api/v1/clients/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_createContact",
+      "method": "POST",
+      "path": "/api/v1/clients/{id}/contacts",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_updateContact",
+      "method": "PATCH",
+      "path": "/api/v1/clients/{id}/contacts/{contactId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_archiveContact",
+      "method": "DELETE",
+      "path": "/api/v1/clients/{id}/contacts/{contactId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_createSite",
+      "method": "POST",
+      "path": "/api/v1/clients/{id}/sites",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_updateSite",
+      "method": "PATCH",
+      "path": "/api/v1/clients/{id}/sites/{siteId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_archiveSite",
+      "method": "DELETE",
+      "path": "/api/v1/clients/{id}/sites/{siteId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ClientsController_merge",
+      "method": "POST",
+      "path": "/api/v1/clients/{sourceId}/merge",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "LeadsController_list",
+      "method": "GET",
+      "path": "/api/v1/leads",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "LeadsController_create",
+      "method": "POST",
+      "path": "/api/v1/leads",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "LeadsController_checkDuplicates",
+      "method": "POST",
+      "path": "/api/v1/leads/duplicate-check",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "LeadsController_bulkAssign",
+      "method": "POST",
+      "path": "/api/v1/leads/bulk/assign",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "LeadsController_bulkChangeStage",
+      "method": "POST",
+      "path": "/api/v1/leads/bulk/stage",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "LeadsController_getById",
+      "method": "GET",
+      "path": "/api/v1/leads/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "LeadsController_update",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "LeadsController_replaceAssignees",
+      "method": "PUT",
+      "path": "/api/v1/leads/{id}/assignees",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "LeadsController_updateTask",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{id}/tasks/{taskId}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "LeadsController_changeStage",
+      "method": "POST",
+      "path": "/api/v1/leads/{id}/stage",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "UsersController_list",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Team directory",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "UsersController_create",
+      "method": "POST",
+      "path": "/api/v1/users",
+      "roles": [
+        "admin"
+      ],
+      "area": "Team directory",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "UsersController_workload",
+      "method": "GET",
+      "path": "/api/v1/users/workload",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Team directory",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "UsersController_update",
+      "method": "PATCH",
+      "path": "/api/v1/users/{id}",
+      "roles": [
+        "admin"
+      ],
+      "area": "Team directory",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "UsersController_deactivate",
+      "method": "POST",
+      "path": "/api/v1/users/{id}/deactivate",
+      "roles": [
+        "admin"
+      ],
+      "area": "Team directory",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "UsersController_listSavedViews",
+      "method": "GET",
+      "path": "/api/v1/users/{id}/saved-views",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "condition": "own-user",
+      "area": "Team directory",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "UsersController_saveView",
+      "method": "POST",
+      "path": "/api/v1/users/{id}/saved-views",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "condition": "own-user",
+      "area": "Team directory",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ConfigurationController_getLeadIntakeConfiguration",
+      "method": "GET",
+      "path": "/api/v1/configuration/lead-intake",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ConfigurationController_listStages",
+      "method": "GET",
+      "path": "/api/v1/stages",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ConfigurationController_createStage",
+      "method": "POST",
+      "path": "/api/v1/stages",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ConfigurationController_updateStage",
+      "method": "PATCH",
+      "path": "/api/v1/stages/{id}",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ConfigurationController_listLeadTypes",
+      "method": "GET",
+      "path": "/api/v1/lead-types",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ConfigurationController_createLeadType",
+      "method": "POST",
+      "path": "/api/v1/lead-types",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ConfigurationController_updateLeadType",
+      "method": "PATCH",
+      "path": "/api/v1/lead-types/{id}",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ConfigurationController_listLeadSources",
+      "method": "GET",
+      "path": "/api/v1/lead-sources",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ConfigurationController_listLostReasons",
+      "method": "GET",
+      "path": "/api/v1/lost-reasons",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ConfigurationController_createLostReason",
+      "method": "POST",
+      "path": "/api/v1/lost-reasons",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "ConfigurationController_updateLostReason",
+      "method": "PATCH",
+      "path": "/api/v1/lost-reasons/{id}",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "EngineeringController_getWorkspace",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/engineering",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "EngineeringController_saveBrief",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/engineering/brief",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "EngineeringController_applyTemplate",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/engineering/template",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "EngineeringController_createRegister",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/engineering/register",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "EngineeringController_updateRegister",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/engineering/register/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "EngineeringController_createVisit",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/engineering/site-visits",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "EngineeringController_updateVisit",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/engineering/site-visits/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "EngineeringController_createDeliverable",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/engineering/deliverables",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "EngineeringController_updateDeliverable",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/engineering/deliverables/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "EngineeringController_saveReviewPolicy",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/engineering/review-policy",
+      "roles": [
+        "admin"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "SitePhotosController_list",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/engineering/site-visits/{visitId}/photos",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Site visit photos",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "SitePhotosController_upload",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/engineering/site-visits/{visitId}/photos",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Site visit photos",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "SitePhotosController_download",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/engineering/site-visits/{visitId}/photos/{attachmentId}/download",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Site visit photos",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_get",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/boq",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_addCatalogProduct",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/catalog",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_create",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/lines",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_update",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/boq/lines/{lineId}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "condition": "engineer-note-only",
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_archive",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/lines/{lineId}/archive",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_reorder",
+      "method": "PUT",
+      "path": "/api/v1/leads/{leadId}/boq/order",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_currency",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/boq/currency",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_preview",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/import/preview",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_importRows",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/import",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_clone",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/clone",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_history",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/boq/history",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_fx",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/fx",
+      "roles": [
+        "admin"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "BoqController_configuration",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/configuration",
+      "roles": [
+        "admin"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_products",
+      "method": "GET",
+      "path": "/api/v1/products",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_createProduct",
+      "method": "POST",
+      "path": "/api/v1/products",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_updateProduct",
+      "method": "PATCH",
+      "path": "/api/v1/products/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_archiveProduct",
+      "method": "POST",
+      "path": "/api/v1/products/{id}/archive",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_category",
+      "method": "POST",
+      "path": "/api/v1/products/categories",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_suppliers",
+      "method": "GET",
+      "path": "/api/v1/suppliers",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_createSupplier",
+      "method": "POST",
+      "path": "/api/v1/suppliers",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_updateSupplier",
+      "method": "PATCH",
+      "path": "/api/v1/suppliers/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_archiveSupplier",
+      "method": "POST",
+      "path": "/api/v1/suppliers/{id}/archive",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_createContact",
+      "method": "POST",
+      "path": "/api/v1/suppliers/{id}/contacts",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_updateContact",
+      "method": "PATCH",
+      "path": "/api/v1/suppliers/{id}/contacts/{contactId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_previewImport",
+      "method": "POST",
+      "path": "/api/v1/products/import/preview",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_importProducts",
+      "method": "POST",
+      "path": "/api/v1/products/import",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_supplierProducts",
+      "method": "GET",
+      "path": "/api/v1/suppliers/{id}/products",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_saveSupplierProduct",
+      "method": "POST",
+      "path": "/api/v1/suppliers/{id}/products",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_updateCategory",
+      "method": "PATCH",
+      "path": "/api/v1/products/categories/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_archiveCategory",
+      "method": "POST",
+      "path": "/api/v1/products/categories/{id}/archive",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_reassignProducts",
+      "method": "POST",
+      "path": "/api/v1/suppliers/{id}/reassign-products",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CatalogController_priceHistory",
+      "method": "GET",
+      "path": "/api/v1/suppliers/{id}/products/{productId}/history",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_availability",
+      "method": "GET",
+      "path": "/api/v1/rfqs/access",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_list",
+      "method": "GET",
+      "path": "/api/v1/rfqs",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_create",
+      "method": "POST",
+      "path": "/api/v1/rfqs",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_update",
+      "method": "PATCH",
+      "path": "/api/v1/rfqs/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_document",
+      "method": "GET",
+      "path": "/api/v1/rfqs/{id}/document",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_send",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/send",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "condition": "delivery-deferred",
+      "area": "Supplier RFQs",
+      "nativeStatus": "deferred"
+    },
+    {
+      "id": "RfqController_reply",
+      "method": "PATCH",
+      "path": "/api/v1/rfqs/{id}/reply",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_previewImport",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/reply/preview",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_importReply",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/reply/import",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_finalize",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/finalize",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_cancel",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/cancel",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_compare",
+      "method": "GET",
+      "path": "/api/v1/rfqs/compare/{leadId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_apply",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/apply",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "RfqController_scorecards",
+      "method": "GET",
+      "path": "/api/v1/rfqs/scorecards",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "DatasheetController_list",
+      "method": "GET",
+      "path": "/api/v1/products/{id}/datasheets",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Product datasheets",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "DatasheetController_upload",
+      "method": "POST",
+      "path": "/api/v1/products/{id}/datasheets/{version}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Product datasheets",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "DatasheetController_download",
+      "method": "GET",
+      "path": "/api/v1/products/{id}/datasheets/{attachmentId}/download",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Product datasheets",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_list",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/quotes",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_create",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_preview",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/preview",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_update",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_revise",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/revise",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_document",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/document/{format}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_configureTax",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/tax-rules",
+      "roles": [
+        "admin"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_configurePolicy",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/policy",
+      "roles": [
+        "admin"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_requestApproval",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/request-approval",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_approve",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/approve",
+      "roles": [
+        "admin"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_returnDraft",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/return-draft",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_send",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/send",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "condition": "delivery-deferred",
+      "area": "Quotations",
+      "nativeStatus": "deferred"
+    },
+    {
+      "id": "QuoteController_decide",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/decision",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "QuoteController_completeFollowUp",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/follow-ups/{id}/complete",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "TenderController_list",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/tenders",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Pre-bid and tenders",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "TenderController_create",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/tenders",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Pre-bid and tenders",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "TenderController_update",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/tenders/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Pre-bid and tenders",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "TenderController_upload",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/tenders/{id}/documents/{version}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Pre-bid and tenders",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "TenderController_download",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/tenders/{id}/documents/{attachmentId}/download",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Pre-bid and tenders",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_activity",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/activity",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_createPost",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/activity",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_editPost",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/activity/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_reaction",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/activity/{id}/reaction",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_pin",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/activity/{id}/pin",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_summarize",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/activity/{id}/summary",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_tasks",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/work-tasks",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_createTask",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/work-tasks",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_editTask",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/work-tasks/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_workload",
+      "method": "GET",
+      "path": "/api/v1/collaboration/workload",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_inbox",
+      "method": "GET",
+      "path": "/api/v1/collaboration/notifications",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_preferences",
+      "method": "PATCH",
+      "path": "/api/v1/collaboration/notifications/preferences",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "CollaborationController_read",
+      "method": "PATCH",
+      "path": "/api/v1/collaboration/notifications/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "DocumentLibraryController_list",
+      "method": "GET",
+      "path": "/api/v1/collaboration/documents/{type}/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "condition": "document-owner",
+      "area": "Document libraries",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "DocumentLibraryController_associate",
+      "method": "POST",
+      "path": "/api/v1/collaboration/documents/post/{id}/catalog/{productId}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Document libraries",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "DocumentLibraryController_upload",
+      "method": "POST",
+      "path": "/api/v1/collaboration/documents/{type}/{id}/{kind}/{version}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "condition": "document-owner",
+      "area": "Document libraries",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "DocumentLibraryController_download",
+      "method": "GET",
+      "path": "/api/v1/collaboration/documents/{type}/{id}/{attachmentId}/download",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "condition": "document-owner",
+      "area": "Document libraries",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "DocumentLibraryController_preview",
+      "method": "GET",
+      "path": "/api/v1/collaboration/documents/{type}/{id}/{attachmentId}/preview",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "condition": "document-owner",
+      "area": "Document libraries",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "DocumentLibraryController_matches",
+      "method": "GET",
+      "path": "/api/v1/collaboration/documents/post/{id}/catalog-matches",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Document libraries",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "TimelineController_list",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/timeline",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead timeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "TimelineController_export",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/timeline/ics",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Lead timeline",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "KnowledgeController_list",
+      "method": "GET",
+      "path": "/api/v1/collaboration/knowledge",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Knowledge and templates",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "KnowledgeController_template",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/templates/{kind}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Knowledge and templates",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "HandoverController_get",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/handover",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Handover",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "HandoverController_createOrder",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/handover/purchase-orders",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "HandoverController_updateOrder",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/handover/purchase-orders/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "HandoverController_assignManager",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/handover/manager",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "HandoverController_completeItem",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/handover/checklist/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "HandoverController_generateProcurement",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/handover/procurement",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "HandoverController_procurementDocument",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/handover/procurement/{format}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Handover",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "HandoverController_complete",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/handover/complete",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "HandoverController_reopen",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/handover/reopen",
+      "roles": [
+        "admin"
+      ],
+      "area": "Handover",
+      "nativeStatus": "unimplemented"
+    },
+    {
+      "id": "IdentityController_session",
+      "method": "GET",
+      "path": "/api/v1/identity/session",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Identity",
+      "nativeStatus": "unimplemented"
+    }
+  ]
+}

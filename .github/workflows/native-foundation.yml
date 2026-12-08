@@ -1,0 +1,31 @@
+name: CP-PL-PDE-01H-UAT.2 native foundation
+on:
+  pull_request:
+    branches: [main]
+    paths: ['native/**', 'scripts/native-foundation.mjs', '.github/workflows/native-foundation.yml', 'packages/database/prisma/**', 'apps/api/src/identity/operation-access.ts', 'docs/api/openapi.generated.json']
+  push:
+    branches: [main]
+    paths: ['native/**', 'scripts/native-foundation.mjs', '.github/workflows/native-foundation.yml', 'packages/database/prisma/**', 'apps/api/src/identity/operation-access.ts', 'docs/api/openapi.generated.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: disposable-native-ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Qualify private native schema on disposable PostgreSQL 17.6
+        env:
+          NATIVE_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash native/supabase/qualify.sh

@@ -1,0 +1,25 @@
+-- Disposable shared-database collision and default-grant fixtures, never production data.
+CREATE SCHEMA auth;
+CREATE SCHEMA inventory;
+CREATE SCHEMA pdl_booking;
+CREATE SCHEMA watchdog_board;
+CREATE TABLE public.users(marker text PRIMARY KEY);
+CREATE TABLE public.roles(marker text PRIMARY KEY);
+CREATE TABLE auth.users(marker text PRIMARY KEY);
+CREATE TABLE inventory.purchase_orders(marker text PRIMARY KEY);
+CREATE TABLE inventory.suppliers(marker text PRIMARY KEY);
+CREATE TABLE inventory.units(marker text PRIMARY KEY);
+CREATE TABLE pdl_booking.quotes(marker text PRIMARY KEY);
+CREATE TABLE watchdog_board.attachments(marker text PRIMARY KEY);
+INSERT INTO public.users VALUES ('crm-user');
+INSERT INTO public.roles VALUES ('crm-role');
+INSERT INTO auth.users VALUES ('auth-user');
+INSERT INTO inventory.purchase_orders VALUES ('inventory-order');
+INSERT INTO inventory.suppliers VALUES ('inventory-supplier');
+INSERT INTO inventory.units VALUES ('inventory-unit');
+INSERT INTO pdl_booking.quotes VALUES ('booking-quote');
+INSERT INTO watchdog_board.attachments VALUES ('board-attachment');
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT SELECT ON public.users TO authenticated;
+ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO authenticated;
+ALTER DEFAULT PRIVILEGES GRANT ALL ON TABLES TO service_role;
