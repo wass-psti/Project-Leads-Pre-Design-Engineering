@@ -10,12 +10,13 @@ import { deliverSyntheticRfq, rfqDocument } from "./rfq-document.js";
 import type { RecordVersionDto } from "./catalog.dto.js";
 import type { ApplyRfqDto,RfqDraftDto,RfqImportDto,RfqReplyDto,RfqReplyLineDto,SendRfqDto,UpdateRfqDraftDto } from "./rfq.dto.js";
 
-const include={lines:{where:{archivedAt:null},orderBy:{createdAt:"asc" as const}},supplier:{select:{id:true,name:true,status:true,contacts:{where:{archivedAt:null},select:{id:true,name:true,email:true,isPrimary:true}}}},lead:{select:{id:true,name:true,leadNo:true,version:true}}} satisfies Prisma.RfqInclude;
+const include={lines:{where:{archivedAt:null},orderBy:{createdAt:"asc" as const}},supplier:{select:{id:true,name:true,status:true,contacts:{where:{archivedAt:null},select:{id:true,name:true,email:true,isPrimary:true}}}},lead:{select:{id:true,name:true,leadNo:true,version:true,stage:{select:{key:true}},handover:{select:{completedAt:true,archivedAt:true}}}}} satisfies Prisma.RfqInclude;
 type Rfq=Prisma.RfqGetPayload<{include:typeof include}>;
 const json=(value:unknown)=>JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 const day=(value?:string|null)=>value?new Date(value.slice(0,10)+"T00:00:00Z"):null;
 function present(row:Rfq){
-  return {...row,overdue:row.status==="SENT"&&row.replyDueDate!==null&&row.replyDueDate.toISOString().slice(0,10)<new Date().toISOString().slice(0,10)};
+  const {stage,handover,...lead}=row.lead;
+  return {...row,lead,locked:stage.key==="handed_over"||!!(handover?.completedAt&&!handover.archivedAt),overdue:row.status==="SENT"&&row.replyDueDate!==null&&row.replyDueDate.toISOString().slice(0,10)<new Date().toISOString().slice(0,10)};
 }
 
 @Injectable()

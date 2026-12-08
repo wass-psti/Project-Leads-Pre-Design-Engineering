@@ -4,4 +4,4 @@ Project conversion claims the existing lead version and revalidates persisted PO
 
 The existing lead-first mutation boundary prevents BOQ changes (including RFQ application), quote changes, scheduled quote updates and ordinary stage changes after handover. PO preparation is already stage-gated. Completed procurement uses its recorded immutable manifest rather than recalculating against changing supplier master data. Acceptance transitions to PO received within the quote decision transaction.
 
-This backend increment requires frontend and disposable integration/browser verification before main integration.
+The Handover workspace exposes project code, persisted readiness, conversion and reason-required administrative reopening. BOQ and quote screens retain read/download access while removing mutation controls, and RFQ apply reflects the lifecycle lock. Automatic PO-received transition is now covered by the retained quotation scenario. Full integrated verification is required before main integration.

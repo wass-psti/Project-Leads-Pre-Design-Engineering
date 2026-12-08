@@ -48,7 +48,7 @@ export class QuoteService {
     return access;
   }
   private async lead(tx:Prisma.TransactionClient,id:string){
-    const row=await tx.lead.findFirst({where:{id,archivedAt:null},include:{client:{select:{id:true,name:true,address:true,archivedAt:true}},contact:{select:{name:true,archivedAt:true}}}});
+    const row=await tx.lead.findFirst({where:{id,archivedAt:null},include:{stage:{select:{key:true}},client:{select:{id:true,name:true,address:true,archivedAt:true}},contact:{select:{name:true,archivedAt:true}}}});
     if(!row)throw new NotFoundException("Lead not found.");
     return row;
   }
@@ -103,7 +103,7 @@ export class QuoteService {
       const followUps=await tx.quoteFollowUp.findMany({where:{leadId,archivedAt:null},orderBy:{scheduledAt:"asc"},select:{id:true,quoteId:true,version:true,status:true,scheduledAt:true,completedAt:true,notes:true,assignedTo:{select:{name:true}}}});
       const reminders=await tx.auditLog.findMany({where:{entityType:"quote_follow_up",entityId:{in:followUps.map(row=>row.id)},action:"quote.followup.reminded",archivedAt:null},select:{entityId:true,createdAt:true}});
       const reminded=new Map(reminders.map(row=>[row.entityId,row.createdAt]));
-      return {commercial:access.commercial,admin:access.admin,locked:await isHandoverLocked(tx,leadId),leadVersion:lead.version,contacts,policy,quotes:rows.map(row=>projection(row,access.commercial)),followUps:followUps.map(row=>({...row,remindedAt:reminded.get(row.id)??null}))};
+      return {commercial:access.commercial,admin:access.admin,locked:await isHandoverLocked(tx,leadId),stageKey:lead.stage.key,leadVersion:lead.version,contacts,policy,quotes:rows.map(row=>projection(row,access.commercial)),followUps:followUps.map(row=>({...row,remindedAt:reminded.get(row.id)??null}))};
     },{isolationLevel:"RepeatableRead"});
   }
   async preview(leadId:string,input:QuoteDraftDto,actorId?:string){

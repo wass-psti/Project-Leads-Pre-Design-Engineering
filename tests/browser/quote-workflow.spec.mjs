@@ -47,12 +47,11 @@ test("CP-PL-PDE-01F quotation draft workspace",async({page,request})=>{
    const pending=page.waitForEvent("download");await page.getByRole("button",{name:"Download browser-bid.pdf"}).click();const downloaded=await pending;expect(await readFile(await downloaded.path())).toEqual(pdf);
    await page.reload();await page.getByRole("tab",{name:/^Quotes/}).click();await expect(page.getByRole("table",{name:"Tender records"})).toContainText("Requested");await expect(page.getByRole("table",{name:"Quotation revisions"}).getByRole("row").filter({hasText:"-R2"})).toContainText("ACCEPTED");
  });
-  await test.step("Open handover only at PO received and attach a scanned PO",async()=>{
+  await test.step("Open handover after automatic PO received transition and attach a scanned PO",async()=>{
     await page.getByRole("tab",{name:"Handover",exact:true}).click();
-    await expect(page.getByText("Move the lead to PO received in Overview after recording an accepted quotation.")).toBeVisible();
     const detail=await (await request.get(api+"/leads/"+lead.id,{headers})).json();
-    const stage=await request.post(api+"/leads/"+lead.id+"/stage",{headers,data:{version:detail.version,stageKey:"po_received"}});expect(stage.status()).toBe(201);
-    await page.reload();await page.getByRole("tab",{name:"Handover",exact:true}).click();
+    expect(detail.stage.key).toBe("po_received");
+    await expect(page.getByRole("form",{name:"Purchase order editor"})).toBeVisible();
     const upload=page.getByRole("form",{name:"Document upload"});
     await upload.getByLabel("Choose document").setInputFiles({name:"browser-po.pdf",mimeType:"application/pdf",buffer:pdf});
     await upload.getByRole("button",{name:"Upload document"}).click();
@@ -127,5 +126,46 @@ test("CP-PL-PDE-01F quotation draft workspace",async({page,request})=>{
     const pending=page.waitForEvent("download");await page.getByRole("button",{name:"Download procurement XLSX"}).click();
     const ordinary=await pending;expect(ordinary.suggestedFilename()).not.toContain("-budget");
     expect((await readFile(await ordinary.path())).subarray(0,2).toString()).toBe("PK");
+  });
+  await test.step("Complete handover atomically and retain read-only documents",async()=>{
+    await page.getByLabel("Current operator for audit attribution").selectOption(user.id);
+    const ready=page.getByRole("button",{name:"Hand over to execution"});
+    await expect(ready).toBeDisabled();
+    for(const label of ["Documents transferred","Kick-off scheduled","Client informed"]){
+      await page.getByRole("checkbox",{name:label+" (required)"}).check();
+      await expect(page.getByRole("checkbox",{name:label+" (required)"})).toBeEnabled();
+    }
+    await expect(ready).toBeEnabled();await ready.click();
+    await expect(page.getByText("Project handed over.",{exact:true})).toBeVisible();
+    const workspace=await (await request.get(api+"/leads/"+lead.id+"/handover",{headers})).json();
+    expect(workspace.stageKey).toBe("handed_over");expect(workspace.project.projectCode).toMatch(/^PRJ-\d{4}-\d{3,}$/);
+    await expect(page.getByText("Project code: "+workspace.project.projectCode)).toBeVisible();
+    await expect(page.getByRole("form",{name:"Purchase order editor"})).toHaveCount(0);
+    await page.reload();await page.getByRole("tab",{name:"Handover",exact:true}).click();
+    await expect(page.getByText("Project code: "+workspace.project.projectCode)).toBeVisible();
+    const pending=page.waitForEvent("download");await page.getByRole("button",{name:"Download procurement PDF"}).click();
+    expect((await readFile(await (await pending).path())).subarray(0,5).toString()).toBe("%PDF-");
+    await page.getByRole("tab",{name:"BOQ",exact:true}).click();
+    await expect(page.getByText("BOQ is read-only after handover.",{exact:false})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Edit item"})).toBeDisabled();
+    await page.getByRole("tab",{name:/^Quotes/}).click();
+    await expect(page.getByText("Quotations are read-only after handover.",{exact:false})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Create revision"})).toHaveCount(0);
+  });
+  await test.step("Reopen as Admin with reason and re-complete the same project",async()=>{
+    const path=api+"/leads/"+lead.id+"/handover";
+    const before=await (await request.get(path,{headers})).json();
+    await page.getByRole("tab",{name:"Handover",exact:true}).click();
+    const form=page.getByRole("form",{name:"Administrative reopening"});
+    await expect(form.getByRole("button",{name:"Reopen handover"})).toBeDisabled();
+    await form.getByLabel("Reopening reason").fill("Disposable acceptance correction.");
+    await form.getByRole("button",{name:"Reopen handover"}).click();
+    await expect(page.getByText("Handover reopened.",{exact:true})).toBeVisible();
+    await expect(page.getByRole("form",{name:"Purchase order editor"})).toBeVisible();
+    await page.getByRole("button",{name:"Hand over to execution"}).click();
+    await expect(page.getByText("Project handed over.",{exact:true})).toBeVisible();
+    const after=await (await request.get(path,{headers})).json();
+    expect(after.project.id).toBe(before.project.id);expect(after.project.projectCode).toBe(before.project.projectCode);
+    expect(after.stageKey).toBe("handed_over");
   });
 });

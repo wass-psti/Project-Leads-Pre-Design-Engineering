@@ -123,6 +123,12 @@ export default function LeadDetailPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  function refreshLifecycle(stage:string){
+    if(stage===lead?.stage.key)return;
+    setStageKey(stage);
+    void apiFetch<LeadDetail>(`/leads/${leadId}`).then(detail=>setLead(current=>!current||detail.version>=current.version?detail:current)).catch(()=>{});
+  }
+
   async function saveLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!lead) return;
@@ -288,7 +294,7 @@ export default function LeadDetailPage() {
                   </>}
                   {stageKey === "lost" && <label><span className="field-label">Lost reason *</span><select className="form-input" required value={lostReasonId} onChange={(event) => setLostReasonId(event.target.value)}><option value="">Select reason</option>{configuration?.lostReasons.map((reason) => <option key={reason.id} value={reason.id}>{reason.label}</option>)}</select></label>}
                   {stageError && <p className="text-sm text-danger" role="alert">{stageError}</p>}
-                  <Button disabled={saving || stageKey === lead.stage.key} type="submit">Update stage</Button>
+                  {lead.stage.key==="handed_over"&&<p className="text-sm text-muted">Use Admin reopening in Handover before changing stage.</p>}<Button disabled={saving || lead.stage.key==="handed_over" || stageKey === lead.stage.key} type="submit">Update stage</Button>
                 </form>
               </section>
 
@@ -345,7 +351,7 @@ export default function LeadDetailPage() {
         )}
 
         {activeTab === "activity" && <ActivityWorkspace leadId={leadId} users={users} onTaskCreated={()=>void apiFetch<Task[]>("/leads/"+leadId+"/work-tasks").then(tasks=>setLead(current=>current?{...current,tasks}:current)).catch(()=>{})}/>}
-        {activeTab === "handover" && <HandoverWorkspace leadId={leadId} onChanged={(version,orders)=>setLead(current=>current?{...current,version,purchaseOrders:orders}:current)}/>}
+        {activeTab === "handover" && <HandoverWorkspace leadId={leadId} onChanged={(version,orders,stage)=>{setLead(current=>current?{...current,version,purchaseOrders:orders}:current);refreshLifecycle(stage);}}/>}
         {activeTab === "timeline" && <TimelineWorkspace leadId={leadId}/>}
         {activeTab === "documents" && <div className="space-y-4"><DocumentTemplates leadId={leadId}/><DocumentLibrary ownerType="lead" ownerId={leadId}/></div>}
         {activeTab === "tasks" && <TaskWorkspace leadId={leadId} users={users} onChanged={tasks=>setLead(current=>current?{...current,tasks}:current)}/>}
@@ -357,7 +363,7 @@ export default function LeadDetailPage() {
         )}
 
         {activeTab === "quotes" && (
-          <div className="space-y-6"><QuoteWorkspace leadId={leadId} onChanged={(workspace)=>setLead(current=>current?{...current,version:workspace.leadVersion,quotes:workspace.quotes.map(row=>({id:row.id,quoteNo:row.quoteNo,revision:row.revision,status:row.status,currencyCode:row.currencyCode,grandTotal:row.grandTotal}))}:current)}/><section><h2 className="mb-3 font-heading text-lg font-semibold">Quotes and purchase orders</h2><div className="table-scroll"><table className="data-table"><thead><tr><th>Reference</th><th>Type</th><th>Status / Date</th><th>Total</th></tr></thead><tbody>{lead.quotes.map((quote) => <tr key={quote.id}><td>{quote.quoteNo} · R{quote.revision}</td><td>Quote</td><td>{quote.status}</td><td className="tabular-nums">{quote.grandTotal} {quote.currencyCode}</td></tr>)}{lead.purchaseOrders.map((po) => <tr key={po.id}><td>{po.poNo}</td><td>Purchase order</td><td>{dateLabel(po.poDate)}</td><td className="tabular-nums">{po.amount} {po.currencyCode}</td></tr>)}</tbody></table></div>{!lead.quotes.length && !lead.purchaseOrders.length && <p className="py-6 text-center text-sm text-muted">No quotations or purchase orders have been recorded yet.</p>}</section><TenderWorkspace leadId={leadId}/></div>
+          <div className="space-y-6"><QuoteWorkspace leadId={leadId} onChanged={(workspace)=>{setLead(current=>current?{...current,version:workspace.leadVersion,quotes:workspace.quotes.map(row=>({id:row.id,quoteNo:row.quoteNo,revision:row.revision,status:row.status,currencyCode:row.currencyCode,grandTotal:row.grandTotal}))}:current);refreshLifecycle(workspace.stageKey);}}/><section><h2 className="mb-3 font-heading text-lg font-semibold">Quotes and purchase orders</h2><div className="table-scroll"><table className="data-table"><thead><tr><th>Reference</th><th>Type</th><th>Status / Date</th><th>Total</th></tr></thead><tbody>{lead.quotes.map((quote) => <tr key={quote.id}><td>{quote.quoteNo} · R{quote.revision}</td><td>Quote</td><td>{quote.status}</td><td className="tabular-nums">{quote.grandTotal} {quote.currencyCode}</td></tr>)}{lead.purchaseOrders.map((po) => <tr key={po.id}><td>{po.poNo}</td><td>Purchase order</td><td>{dateLabel(po.poDate)}</td><td className="tabular-nums">{po.amount} {po.currencyCode}</td></tr>)}</tbody></table></div>{!lead.quotes.length && !lead.purchaseOrders.length && <p className="py-6 text-center text-sm text-muted">No quotations or purchase orders have been recorded yet.</p>}</section><TenderWorkspace leadId={leadId}/></div>
         )}
       </Card>
     </AppShell>
