@@ -20,10 +20,16 @@ export async function POST(request:NextRequest){
     if(!body||typeof body!=="object")return json({message:"Invalid session request."},400);
     if(body.action==="logout"){
       const access=request.cookies.get(accessCookie)?.value;
+      const refresh=request.cookies.get(refreshCookie)?.value;
       let revoked=false;
-      if(access){
-        try{const response=await revokeSession(config,access);revoked=response.ok;}catch{/* Local logout still clears cookies. */}
-      }
+      try{
+        if(access)revoked=(await revokeSession(config,access)).ok;
+        if(!revoked&&refresh){
+          const response=await providerToken(config,"refresh_token",{refresh_token:refresh});
+          const session=response.ok?parseSession(await response.json()):null;
+          if(session)revoked=(await revokeSession(config,session.access_token)).ok;
+        }
+      }catch{/* Local logout still clears cookies. */}
       return clearSession(json({authenticated:false,providerRevoked:revoked}));
     }
     if(body.action!=="login"&&body.action!=="refresh")return json({message:"Invalid session action."},400);
@@ -40,7 +46,8 @@ export async function POST(request:NextRequest){
     }
     const session=parseSession(await response.json());
     if(!session)return json({message:"Invalid identity response."},503);
-    const verified=await identity(config,session.access_token);
+    const verified=await identity(config,session.access_token).catch(()=>null);
+    if(!verified)return saveSession(json({message:"Application identity service unavailable."},503),session);
     if(!verified.ok){
       if(verified.status===401||verified.status===403){
         await revokeSession(config,session.access_token).catch(()=>{});

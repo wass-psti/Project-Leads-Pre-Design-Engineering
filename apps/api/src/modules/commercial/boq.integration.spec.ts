@@ -2,6 +2,7 @@ import { ValidationPipe } from "@nestjs/common";
 import type { INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withHostedFixture } from "../../identity/hosted-http-fixture.js";
 import { AppModule } from "../../app.module.js";
 import { DatabaseService } from "../../database/database.module.js";
 
@@ -239,4 +240,42 @@ describe.skipIf(!enabled)("CP-PL-PDE-01D BOQ PostgreSQL acceptance", () => {
     expect(quote.grandTotal.toString()).toBe("270");
     expect(quote.markupPctSnapshot.toString()).toBe("35");
   });
+
+  it("hosted HTTP identity preserves financial projections and permits Engineer note-only updates",async()=>{
+    const fixtureLead=String((await send("/leads","POST",{name:"Hosted identity acceptance "+crypto.randomUUID(),clientId:String((await send("/clients","POST",{name:"Hosted client "+crypto.randomUUID(),preferredCurrencyCode:"PHP"},201)).id),typeKey:"project",sourceKey:"email",assignees:[{userId:admin,roleOnLead:"lead engineer"}],designObjectives:"PLC upgrade",scopeIn:"Controls",scopeOut:"Civil",timelineStart:"2026-12-15",timelineEnd:"2027-01-15"},201)).id);
+    const path="/leads/"+fixtureLead+"/boq";
+    await withHostedFixture({admin,sales,engineer,viewer},async headers=>{
+      async function call(url:string,role:string,method="GET",data?:Data,status=200){
+        const response=await fetch(base+url,{method,headers:{...headers(role),...(data?{"content-type":"application/json"}:{})},...(data?{body:JSON.stringify(data)}:{})});
+        const value=record(await response.json());expect(response.status,JSON.stringify(value)).toBe(status);return value;
+      }
+      expect((await fetch(base+path,{headers:{"x-actor-id":admin}})).status).toBe(401);
+      expect(await call("/identity/session","engineer")).toEqual({id:engineer,role:"engineer"});
+      const first=await call(path,"sales");
+      const priced=await call(path+"/lines","sales","POST",{...item,version:first.version,buyingPrice:"100",buyingCurrencyCode:"PHP"},201);
+      const line=lines(priced)[0]!;
+      expect(line.buyingPrice).toBe("100");
+      expect(await database.prisma.boqLine.findUniqueOrThrow({where:{id:String(line.id)}})).toMatchObject({createdById:sales,updatedById:sales});
+      const adminView=await call(path,"admin");expect(lines(adminView)[0]?.buyingPrice).toBe("100");
+      for(const role of ["engineer","viewer"]){
+        const ordinary=await call(path,role);
+        expect(ordinary.commercial).toBe(false);
+        expect(lines(ordinary)[0]).not.toHaveProperty("buyingPrice");
+        expect(ordinary.totals).not.toHaveProperty("costTotal");
+        expect(lines(ordinary)[0]?.sellingTotal).toBe(line.sellingTotal);
+      }
+      const edit={...item,version:priced.version,lineVersion:line.version,note:"Engineer note only"};
+      await call(path+"/lines/"+line.id,"engineer","PATCH",{...edit,quantity:"3"},403);
+      await call(path+"/lines/"+line.id,"engineer","PATCH",{...edit,buyingPrice:"1"},403);
+      await call(path+"/lines/"+line.id,"viewer","PATCH",edit,403);
+      const edited=await call(path+"/lines/"+line.id,"engineer","PATCH",edit);
+      expect(lines(edited)[0]).toMatchObject({quantity:"2",note:"Engineer note only"});
+      expect(lines(edited)[0]).not.toHaveProperty("buyingPrice");
+      expect(await database.prisma.boqLine.findUniqueOrThrow({where:{id:String(line.id)}})).toMatchObject({updatedById:engineer,quantity:expect.anything()});
+      expect(lines(await call(path,"admin"))[0]?.buyingPrice).toBe("100");
+      await call("/users/"+admin+"/saved-views","engineer","GET",undefined,403);
+      const saved=await call("/users/"+engineer+"/saved-views","engineer","POST",{name:"Hosted personal view",configuration:{}},201);
+      expect(saved.userId).toBe(engineer);expect(saved.createdById).toBe(engineer);
+    });
+  },60000);
 });

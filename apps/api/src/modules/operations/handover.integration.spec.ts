@@ -8,6 +8,7 @@ import { PhotoScanner } from "../engineering/photo-scanner.js";
 import { SitePhotoStorage } from "../engineering/site-photo-storage.js";
 import { extractDocumentText } from "../collaboration/document-text.js";
 import { QuoteScheduler } from "../commercial/quote-scheduler.js";
+import { withHostedFixture } from "../../identity/hosted-http-fixture.js";
 import { AppModule } from "../../app.module.js";
 import { DatabaseService } from "../../database/database.module.js";
 
@@ -389,4 +390,24 @@ describe.skipIf(!enabled)("CP-PL-PDE-01H.1 purchase order and handover",()=>{
     expect(await db.prisma.auditLog.count({where:{entityId:String(record(after.handover).id),action:"handover.completed"}})).toBe(2);
     expect(rows(after.orders)[0]?.poNo).toBe("PO-REOPEN-CORRECTED");
   },120000);
+
+  it("hosted provider-contract sessions preserve ordinary procurement document bytes and commercial separation",async()=>{
+    const viewer=String((await send("/users","POST",{name:"Hosted procurement viewer",email:"hosted-viewer-"+crypto.randomUUID()+"@example.test",roleKey:"viewer"},201)).id);
+    const path=procurementEndpoint();
+    const ordinary=await send(path+"/procurement/xlsx","GET",undefined,200,manager);
+    const commercial=await send(path+"/procurement/xlsx");
+    expect(ordinary.checksum).not.toBe(commercial.checksum);
+    await withHostedFixture({admin,sales,engineer:manager,viewer},async headers=>{
+      for(const role of ["admin","sales","engineer","viewer"]){
+        const response=await fetch(base+path+"/procurement/xlsx",{headers:headers(role)});
+        const document=record(await response.json());expect(response.status,JSON.stringify(document)).toBe(200);
+        const expected=role==="admin"||role==="sales"?commercial:ordinary;
+        expect(document.checksum).toBe(expected.checksum);
+        const bytes=Buffer.from(await(await fetch(String(document.url))).arrayBuffer());
+        expect(createHash("sha256").update(bytes).digest("hex")).toBe(expected.checksum);
+      }
+      const denied=await fetch(base+path+"/reopen",{method:"POST",headers:{...headers("viewer"),"content-type":"application/json"},body:JSON.stringify({leadVersion:1,reason:"Denied"})});
+      expect(denied.status).toBe(403);
+    });
+  },60000);
 });

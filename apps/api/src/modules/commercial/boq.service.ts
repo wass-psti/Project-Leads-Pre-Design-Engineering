@@ -128,7 +128,7 @@ export class BoqService {
     const snapshot = buildSnapshot(lines, config.context, priceDates, config.staleDays, lead.version);
     const sections = lead.disciplineTemplate?.defaultSections;
     return { snapshot, response: { ...project(snapshot, access.commercial), commercial: access.commercial, admin: access.admin,
-      locked:await isHandoverLocked(tx,id), syntheticCosting: syntheticMode(), units, currencies: config.currencies.map(({ code, name }) => ({ code, name })), sources, issuedQuotes: issued,
+      locked:await isHandoverLocked(tx,id), hostedRole:currentHostedActor()?.role??null, syntheticCosting: syntheticMode(), units, currencies: config.currencies.map(({ code, name }) => ({ code, name })), sources, issuedQuotes: issued,
       suggestedSections: Array.isArray(sections) ? sections.filter((item): item is string => typeof item === "string") : [] } };
   }
 
