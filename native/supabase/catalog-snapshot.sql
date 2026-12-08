@@ -11,7 +11,7 @@ items AS (
  SELECT 'constraint',c.relname||'.'||con.conname,jsonb_build_object('definition',pg_get_constraintdef(con.oid),'validated',con.convalidated,'deferred',con.condeferred,'deferrable',con.condeferrable)
  FROM tables c JOIN pg_constraint con ON con.conrelid=c.oid
  UNION ALL
- SELECT 'index',c.relname||'.'||i.relname,jsonb_build_object('definition',pg_get_indexdef(i.oid),'valid',ind.indisvalid)
+ SELECT 'index',c.relname||'.'||i.relname,jsonb_build_object('definition',replace(pg_get_indexdef(i.oid),' ON '||quote_ident(current_schema())||'.',' ON TARGET.'),'valid',ind.indisvalid)
  FROM tables c JOIN pg_index ind ON ind.indrelid=c.oid JOIN pg_class i ON i.oid=ind.indexrelid
  UNION ALL
  SELECT 'enum',t.typname,jsonb_agg(e.enumlabel ORDER BY e.enumsortorder)
