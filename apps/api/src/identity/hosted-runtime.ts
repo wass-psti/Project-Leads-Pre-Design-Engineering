@@ -27,6 +27,10 @@ export class HostedIdentityGuard implements CanActivate {
     const decision=accessFor(operation,actor.role);
     if(decision==="deny")throw new ForbiddenException("This operation is unavailable to your existing application role.");
     if(decision==="conditional"&&operation.startsWith("UsersController_")&&request.params.id!==actor.id)throw new ForbiddenException("Saved views belong to their authenticated owner.");
+    if(decision==="conditional"&&operation.startsWith("DocumentLibraryController_")){
+      const type=request.params.type;
+      if(type==="supplier"||(type==="product"&&operation==="DocumentLibraryController_upload"))throw new ForbiddenException("This document owner requires the existing commercial role.");
+    }
     request.headers["x-actor-id"]=actor.id;
     request[verifiedActor]=actor;
     return true;

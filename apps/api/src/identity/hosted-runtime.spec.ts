@@ -60,4 +60,15 @@ describe("Hosted request boundary",()=>{
     await expect(guard("sales_estimator").canActivate(context("HandoverController","reopen",{authorization:token}).ctx)).rejects.toMatchObject({status:403});
     await expect(guard("admin").canActivate(context("QuoteController","send",{authorization:token}).ctx)).rejects.toMatchObject({status:403});
   }));
+  it("retains ordinary lead documents without exposing supplier documents or catalog mutation",()=>hosted(async()=>{
+    for(const role of ["engineer","viewer"]){
+      expect(await guard(role).canActivate(context("DocumentLibraryController","list",{authorization:token},{type:"lead"}).ctx)).toBe(true);
+      for(const handler of ["list","download","preview"]){
+        await expect(guard(role).canActivate(context("DocumentLibraryController",handler,{authorization:token},{type:"supplier"}).ctx)).rejects.toMatchObject({status:403});
+      }
+    }
+    await expect(guard("engineer").canActivate(context("DocumentLibraryController","upload",{authorization:token},{type:"product"}).ctx)).rejects.toMatchObject({status:403});
+    expect(await guard("engineer").canActivate(context("DocumentLibraryController","upload",{authorization:token},{type:"post"}).ctx)).toBe(true);
+    expect(await guard("sales_estimator").canActivate(context("DocumentLibraryController","list",{authorization:token},{type:"supplier"}).ctx)).toBe(true);
+  }));
 });

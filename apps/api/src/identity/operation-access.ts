@@ -2,7 +2,7 @@
 // Used by the hosted request guard. Conditional field rules remain transactional.
 export const roleKeys = ["admin", "sales_estimator", "engineer", "viewer"] as const;
 export type RoleKey = typeof roleKeys[number];
-export type Condition = "own-user" | "engineer-note-only" | "delivery-deferred";
+export type Condition = "own-user" | "engineer-note-only" | "delivery-deferred" | "document-owner";
 export interface OperationAccess { id: string; method: string; path: string; roles: readonly RoleKey[]; condition?: Condition }
 export const operations: readonly OperationAccess[] = [
   {"id":"HealthController_getHealth","method":"GET","path":"/api/v1/health","roles":[]},
@@ -141,11 +141,11 @@ export const operations: readonly OperationAccess[] = [
   {"id":"CollaborationController_inbox","method":"GET","path":"/api/v1/collaboration/notifications","roles":["admin","sales_estimator","engineer","viewer"]},
   {"id":"CollaborationController_preferences","method":"PATCH","path":"/api/v1/collaboration/notifications/preferences","roles":["admin","sales_estimator","engineer","viewer"]},
   {"id":"CollaborationController_read","method":"PATCH","path":"/api/v1/collaboration/notifications/{id}","roles":["admin","sales_estimator","engineer","viewer"]},
-  {"id":"DocumentLibraryController_list","method":"GET","path":"/api/v1/collaboration/documents/{type}/{id}","roles":["admin","sales_estimator","engineer","viewer"]},
+  {"id":"DocumentLibraryController_list","method":"GET","path":"/api/v1/collaboration/documents/{type}/{id}","roles":["admin","sales_estimator","engineer","viewer"],"condition":"document-owner"},
   {"id":"DocumentLibraryController_associate","method":"POST","path":"/api/v1/collaboration/documents/post/{id}/catalog/{productId}","roles":["admin","sales_estimator","engineer"]},
-  {"id":"DocumentLibraryController_upload","method":"POST","path":"/api/v1/collaboration/documents/{type}/{id}/{kind}/{version}","roles":["admin","sales_estimator","engineer"]},
-  {"id":"DocumentLibraryController_download","method":"GET","path":"/api/v1/collaboration/documents/{type}/{id}/{attachmentId}/download","roles":["admin","sales_estimator","engineer","viewer"]},
-  {"id":"DocumentLibraryController_preview","method":"GET","path":"/api/v1/collaboration/documents/{type}/{id}/{attachmentId}/preview","roles":["admin","sales_estimator","engineer","viewer"]},
+  {"id":"DocumentLibraryController_upload","method":"POST","path":"/api/v1/collaboration/documents/{type}/{id}/{kind}/{version}","roles":["admin","sales_estimator","engineer"],"condition":"document-owner"},
+  {"id":"DocumentLibraryController_download","method":"GET","path":"/api/v1/collaboration/documents/{type}/{id}/{attachmentId}/download","roles":["admin","sales_estimator","engineer","viewer"],"condition":"document-owner"},
+  {"id":"DocumentLibraryController_preview","method":"GET","path":"/api/v1/collaboration/documents/{type}/{id}/{attachmentId}/preview","roles":["admin","sales_estimator","engineer","viewer"],"condition":"document-owner"},
   {"id":"DocumentLibraryController_matches","method":"GET","path":"/api/v1/collaboration/documents/post/{id}/catalog-matches","roles":["admin","sales_estimator","engineer","viewer"]},
   {"id":"TimelineController_list","method":"GET","path":"/api/v1/leads/{leadId}/timeline","roles":["admin","sales_estimator","engineer","viewer"]},
   {"id":"TimelineController_export","method":"GET","path":"/api/v1/leads/{leadId}/timeline/ics","roles":["admin","sales_estimator"]},
@@ -166,6 +166,6 @@ export const operations: readonly OperationAccess[] = [
 export function accessFor(operationId: string, role: RoleKey) {
   const entry = operations.find(operation => operation.id === operationId);
   if (!entry || !entry.roles.includes(role) || entry.condition === "delivery-deferred") return "deny" as const;
-  if (entry.condition === "own-user" || (entry.condition === "engineer-note-only" && role === "engineer")) return "conditional" as const;
+  if (entry.condition === "own-user" || (entry.condition === "document-owner" && (role === "engineer" || role === "viewer")) || (entry.condition === "engineer-note-only" && role === "engineer")) return "conditional" as const;
   return "allow" as const;
 }
