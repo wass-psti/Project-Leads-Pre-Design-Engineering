@@ -57,6 +57,8 @@ describe("Hosted request boundary",()=>{
   }));
   it("permits only existing commercial roles and leaves mail delivery deferred",()=>hosted(async()=>{
     expect(await guard("sales_estimator").canActivate(context("HandoverController","complete",{authorization:token}).ctx)).toBe(true);
+    expect(await guard("sales_estimator").canActivate(context("QuoteController","returnDraft",{authorization:token}).ctx)).toBe(true);
+    await expect(guard("sales_estimator").canActivate(context("QuoteController","approve",{authorization:token}).ctx)).rejects.toMatchObject({status:403});
     await expect(guard("sales_estimator").canActivate(context("HandoverController","reopen",{authorization:token}).ctx)).rejects.toMatchObject({status:403});
     await expect(guard("admin").canActivate(context("QuoteController","send",{authorization:token}).ctx)).rejects.toMatchObject({status:403});
   }));

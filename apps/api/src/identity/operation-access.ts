@@ -119,7 +119,7 @@ export const operations: readonly OperationAccess[] = [
   {"id":"QuoteController_configurePolicy","method":"POST","path":"/api/v1/leads/{leadId}/quotes/policy","roles":["admin"]},
   {"id":"QuoteController_requestApproval","method":"POST","path":"/api/v1/leads/{leadId}/quotes/{id}/request-approval","roles":["admin","sales_estimator"]},
   {"id":"QuoteController_approve","method":"POST","path":"/api/v1/leads/{leadId}/quotes/{id}/approve","roles":["admin"]},
-  {"id":"QuoteController_returnDraft","method":"POST","path":"/api/v1/leads/{leadId}/quotes/{id}/return-draft","roles":["admin"]},
+  {"id":"QuoteController_returnDraft","method":"POST","path":"/api/v1/leads/{leadId}/quotes/{id}/return-draft","roles":["admin","sales_estimator"]},
   {"id":"QuoteController_send","method":"POST","path":"/api/v1/leads/{leadId}/quotes/{id}/send","roles":["admin","sales_estimator"],"condition":"delivery-deferred"},
   {"id":"QuoteController_decide","method":"POST","path":"/api/v1/leads/{leadId}/quotes/{id}/decision","roles":["admin","sales_estimator"]},
   {"id":"QuoteController_completeFollowUp","method":"POST","path":"/api/v1/leads/{leadId}/quotes/follow-ups/{id}/complete","roles":["admin","sales_estimator"]},
