@@ -207,7 +207,10 @@ describe.skipIf(!enabled)("CP-PL-PDE-01H.1 purchase order and handover",()=>{
         const bytes=Buffer.from(await response.arrayBuffer());
         expect(createHash("sha256").update(bytes).digest("hex")).toBe(file.checksum);
         const content=format==="pdf"?await extractDocumentText(bytes,String(file.mimeType)):strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]!);
-        expect(content).toContain("P-ACCEPT");expect(content).toContain("Procurement verified supplier");
+        expect(content).toContain("P-ACCEPT");
+        // PDF layout extraction interleaves adjacent columns before a wrapped cell continues.
+        if(format==="pdf")expect(content).toMatch(/Procurement verified(?:[ \t]+supplier\b|[^\r\n]*\r?\n[ \t]+supplier\b)/);
+        else expect(content).toContain("Procurement verified supplier");
         if(actor===manager){expect(content).not.toContain("400.00");expect(content).not.toContain("Budget cost");expect(String(file.filename)).not.toContain("-budget");}
         else{expect(content).toContain("400.00");expect(String(file.filename)).toContain("-budget");}
       }
