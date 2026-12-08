@@ -50,8 +50,10 @@ export async function apiFetch<T>(
     const send=()=>fetch(`${apiBaseUrl}${path}`,{...init,headers,cache:"no-store"});
     response=await send();
     if(hostedSessionMode&&typeof window!=="undefined"&&response.status===401){
+      const priorActor=window.localStorage.getItem("plpde.operatorId");
       const session=await restoreSession();
       if(!session.authenticated)window.dispatchEvent(new Event("plpde:session-ended"));
+      else if(session.actor?.id!==priorActor)window.dispatchEvent(new Event("plpde:session-changed"));
       else if(!init.method||init.method.toUpperCase()==="GET")response=await send();
       // Never replay a business mutation automatically.
     }

@@ -9,11 +9,19 @@ function HostedGate({children}:{children:ReactNode}){
   const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[message,setMessage]=useState("");
   function apply(next:SessionActor|null){rememberActor(next);setActor(next);}
   useEffect(()=>{
-    let live=true;
-    const lost=()=>{if(live){rememberActor(null);setActor(null);setMessage("Your session ended. Sign in again.");}};
-    void restoreSession().then(result=>{if(live){const next=result.authenticated?result.actor??null:null;rememberActor(next);setActor(next);}}).catch(()=>{if(live)setMessage("Identity service unavailable. Try again.");}).finally(()=>{if(live)setLoading(false);});
+    let live=true,generation=0;
+    const lost=()=>{generation++;if(live){rememberActor(null);setActor(null);setLoading(false);setMessage("Your session ended. Sign in again.");}};
+    function restore(){
+      const current=++generation;
+      setLoading(true);setActor(null);
+      void restoreSession().then(result=>{if(live&&current===generation){const next=result.authenticated?result.actor??null:null;rememberActor(next);setActor(next);}}).catch(()=>{if(live&&current===generation)setMessage("Identity service unavailable. Try again.");}).finally(()=>{if(live&&current===generation)setLoading(false);});
+    }
+    const changed=(event:StorageEvent)=>{if(event.key==="plpde.operatorId"){if(event.newValue)restore();else lost();}};
+    restore();
     window.addEventListener("plpde:session-ended",lost);
-    return()=>{live=false;window.removeEventListener("plpde:session-ended",lost);};
+    window.addEventListener("plpde:session-changed",restore);
+    window.addEventListener("storage",changed);
+    return()=>{live=false;generation++;window.removeEventListener("plpde:session-ended",lost);window.removeEventListener("plpde:session-changed",restore);window.removeEventListener("storage",changed);};
   },[]);
   async function submit(event:FormEvent){
     event.preventDefault();setLoading(true);setMessage("");

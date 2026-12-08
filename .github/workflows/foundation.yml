@@ -190,6 +190,24 @@ jobs:
             fi
           done
           pnpm exec playwright test tests/browser/lead-workflow.spec.mjs tests/browser/site-photos.spec.mjs tests/browser/boq-workflow.spec.mjs tests/browser/catalog-workflow.spec.mjs tests/browser/rfq-workflow.spec.mjs tests/browser/quote-workflow.spec.mjs tests/browser/collaboration-workflow.spec.mjs --workers=1 --reporter=list
+      - name: Hosted browser session contract acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          NEXT_PUBLIC_API_URL=/api/v1 pnpm --filter @plpde/web build
+          fixture="$(mktemp -d)"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -keyout "$fixture/key.pem" -out "$fixture/cert.pem" >/dev/null 2>&1
+          export PLPDE_BROWSER_FIXTURE_CERT="$fixture/cert.pem" PLPDE_BROWSER_FIXTURE_KEY="$fixture/key.pem"
+          CI=false PLPDE_SYNTHETIC_COSTING=false NEXT_PUBLIC_API_URL=/api/v1 NODE_EXTRA_CA_CERTS="$fixture/cert.pem" PLPDE_WEB_ORIGIN=https://127.0.0.1:3443 PLPDE_AUTH_PROVIDER_URL=https://127.0.0.1:3444 PLPDE_AUTH_PUBLISHABLE_KEY=sb_publishable_fixture PLPDE_INTERNAL_API_URL=http://127.0.0.1:3445 pnpm --filter @plpde/web start --port 3100 --hostname 127.0.0.1 > /tmp/plpde-hosted-web.log 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true; cat /tmp/plpde-hosted-web.log; rm -rf "$fixture"' EXIT
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:3100; then ready=true; break; fi
+            sleep 2
+          done
+          test "$ready" = true
+          pnpm exec playwright test tests/browser/hosted-session.spec.mjs --workers=1 --reporter=list
       - name: Remove disposable photo services
         if: always()
         run: docker rm -fv plpde-ci-s3 plpde-ci-scanner plpde-ci-mail 2>/dev/null || true
