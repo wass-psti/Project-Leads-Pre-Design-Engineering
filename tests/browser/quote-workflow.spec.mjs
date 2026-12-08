@@ -118,7 +118,10 @@ test("CP-PL-PDE-01F quotation draft workspace",async({page,request})=>{
     await expect(page.getByRole("checkbox",{name:"Procurement list issued (required)"})).toBeChecked();
     const engineerResponse=await request.post(api+"/users",{data:{name:"Procurement Browser Engineer",email:"procurement-browser-engineer@example.test",roleKey:"engineer"}});
     expect(engineerResponse.status()).toBe(201);const engineer=await engineerResponse.json();
+    // The operator directory is loaded at page entry; refresh after creating a new fixture.
+    await page.reload();await page.getByRole("tab",{name:"Handover",exact:true}).click();
     await page.getByLabel("Current operator for audit attribution").selectOption(engineer.id);
+    await expect(page.getByLabel("Current operator for audit attribution")).toHaveValue(engineer.id);
     await expect(table.getByRole("columnheader",{name:/Budget cost/})).toHaveCount(0);
     await expect(table).toContainText("QB-001");
     const pending=page.waitForEvent("download");await page.getByRole("button",{name:"Download procurement XLSX"}).click();
