@@ -7,7 +7,8 @@ import { writeAudit } from "../lead-management/shared.js";
 import { ProcurementService } from "./procurement.service.js";
 import type { StagedProcurementFiles } from "./procurement.service.js";
 import { invalidateProcurement } from "./procurement-evidence.js";
-import type { GenerateProcurementDto, ChecklistCompletionDto, ProjectManagerDto, PurchaseOrderDto, UpdatePurchaseOrderDto } from "./handover.dto.js";
+import { nextProjectCode, notifyProjectLifecycle, transitionClaimedLead } from "./project-lifecycle.js";
+import type { HandoverVersionDto, ReopenHandoverDto, GenerateProcurementDto, ChecklistCompletionDto, ProjectManagerDto, PurchaseOrderDto, UpdatePurchaseOrderDto } from "./handover.dto.js";
 
 const documentWhere = (leadId: string) => ({
   ownerType: "library_lead", ownerId: leadId, archivedAt: null,
@@ -49,14 +50,15 @@ export class HandoverService {
   private async workspace(tx: Prisma.TransactionClient, leadId: string, actorId?: string) {
     const access = await this.boq.access(tx, actorId);
     const lead = await this.lead(tx, leadId);
-    const [quotes, orders, handover, definitions, managers, currencies, attachments] = await Promise.all([
+    const [quotes, orders, handover, definitions, managers, currencies, attachments, project] = await Promise.all([
       tx.quote.findMany({where:{leadId,status:"ACCEPTED",archivedAt:null},select:{id:true,quoteNo:true,revision:true,currencyCode:true,grandTotal:true},orderBy:{createdAt:"desc"}}),
       tx.purchaseOrder.findMany({where:{leadId,archivedAt:null},orderBy:{createdAt:"asc"},select:{id:true,quoteId:true,poNo:true,poDate:true,amount:true,currencyCode:true,receivedFileId:true,varianceVsQuote:true,note:true,version:true,verifiedAt:true}}),
       tx.handover.findFirst({where:{leadId,archivedAt:null},select:{id:true,projectManagerId:true,completedAt:true,projectCode:true,procurementListGeneratedAt:true,checklistItems:{where:{archivedAt:null},select:{definitionId:true,isComplete:true,completedAt:true,completedBy:{select:{id:true,name:true}},notes:true}}}}),
       tx.checklistItemDef.findMany({where:activeDefinitions,orderBy:{sortOrder:"asc"},select:{id:true,key:true,label:true,isRequired:true,autoCheckRule:true}}),
       tx.user.findMany({where:{status:"ACTIVE",archivedAt:null},select:{id:true,name:true},orderBy:{name:"asc"}}),
       tx.currency.findMany({where:{isActive:true,archivedAt:null},select:{code:true,name:true},orderBy:{code:"asc"}}),
-      tx.attachment.findMany({where:documentWhere(leadId),select:{id:true,fileId:true,fileVersion:true,file:{select:{originalName:true,checksum:true,scannedAt:true}}},orderBy:{createdAt:"desc"}})
+      tx.attachment.findMany({where:documentWhere(leadId),select:{id:true,fileId:true,fileVersion:true,file:{select:{originalName:true,checksum:true,scannedAt:true}}},orderBy:{createdAt:"desc"}}),
+      tx.project.findFirst({where:{leadId,archivedAt:null},select:{id:true,projectCode:true,status:true,purchaseOrderId:true,projectManagerId:true,handoverId:true}})
     ]);
     const procurement=await this.procurement.status(tx,leadId,access.commercial);
     const checklist = definitions.map(definition=>{
@@ -67,6 +69,9 @@ export class HandoverService {
     const blockers: string[] = [];
     if (lead.stage.key!=="po_received") blockers.push("Lead must be at PO received.");
     if (orders.length!==1) blockers.push("Exactly one active purchase order is needed for handover.");
+    if(!orders[0]?.poNo.trim()||!orders[0]?.poDate)blockers.push("Enter the purchase order number and date.");
+    if(!orders[0]?.verifiedAt)blockers.push("Complete purchase order verification.");
+    if(!procurement.generation)blockers.push("Generate current procurement documents.");
     if (!definitions.length) blockers.push("Handover checklist definitions are unavailable.");
     const order=orders[0];
     if (order && (!quotes.some(quote=>quote.id===order.quoteId)||order.varianceVsQuote===null||(!order.varianceVsQuote.isZero()&&!order.note?.trim()))) blockers.push("Reconcile the purchase order against an accepted quotation.");
@@ -74,12 +79,13 @@ export class HandoverService {
     if (!managers.some(user=>user.id===handover?.projectManagerId)) blockers.push("Assign an active project manager.");
     for (const item of checklist) if(item.isRequired&&!item.isComplete) blockers.push(item.label);
     const editable=access.commercial&&!!access.actor&&lead.stage.key==="po_received"&&!handover?.completedAt;
-    return {leadVersion:lead.version,stageKey:lead.stage.key,editable,quotes:quotes.map(row=>({...row,grandTotal:row.grandTotal.toString()})),
+    const locked=lead.stage.key==="handed_over"||!!handover?.completedAt;
+    return {leadVersion:lead.version,stageKey:lead.stage.key,editable,locked,canReopen:locked&&!!project&&access.admin&&!!access.actor,project:project?{...project,quoteId:orders.find(row=>row.id===project.purchaseOrderId)?.quoteId??null}:null,quotes:quotes.map(row=>({...row,grandTotal:row.grandTotal.toString()})),
       orders:orders.map(row=>({...row,amount:row.amount.toString(),varianceVsQuote:row.varianceVsQuote?.toString()??null,
         convertedAmount:row.varianceVsQuote===null?null:quotes.find(quote=>quote.id===row.quoteId)?.grandTotal.plus(row.varianceVsQuote).toString()??null,
         attachmentId:attachments.find(file=>file.fileId===row.receivedFileId)?.id??null})),
       handover:handover?{id:handover.id,projectManagerId:handover.projectManagerId,completedAt:handover.completedAt,projectCode:handover.projectCode}:null,
-      procurement,checklist,managers,currencies,attachments:attachments.map(row=>({id:row.id,filename:row.file.originalName,version:row.fileVersion,checksum:row.file.checksum,scannedAt:row.file.scannedAt})),blockers};
+      procurement,checklist,managers,currencies,attachments:attachments.map(row=>({id:row.id,filename:row.file.originalName,version:row.fileVersion,checksum:row.file.checksum,scannedAt:row.file.scannedAt})),blockers:locked?[]:blockers};
   }
 
   async get(leadId: string, actorId?: string) {
@@ -181,5 +187,61 @@ export class HandoverService {
       await this.lead(tx,leadId);
       return this.procurement.download(tx,leadId,access.commercial,format);
     },{isolationLevel:"RepeatableRead"});
+  }
+
+  // FR-N6: claim the lead, validate all persisted prerequisites, and commit
+  // the project, immutable source associations, stage and notifications together.
+  async complete(leadId:string,input:HandoverVersionDto,actorId?:string){
+    return this.database.prisma.$transaction(async tx=>{
+      const actor=await this.claim(tx,leadId,input.leadVersion,actorId);
+      const ready=await this.workspace(tx,leadId,actorId);
+      const handover=ready.handover,order=ready.orders[0];
+      if(ready.blockers.length||!handover?.projectManagerId||!order?.quoteId)throw new ConflictException({message:"Handover is not ready.",missing:ready.blockers});
+      const evidence=await this.procurement.conversionEvidence(tx,leadId);
+      if(evidence.poId!==order.id||evidence.quoteId!==order.quoteId)throw new ConflictException("Procurement source does not match the purchase order.");
+      const quote=await tx.quote.findFirst({where:{id:order.quoteId,leadId,status:"ACCEPTED",archivedAt:null}});
+      if(!quote||!order.receivedFileId)throw new ConflictException("Accepted quotation or scanned purchase order is unavailable.");
+      const variance=purchaseOrderVariance({amount:order.amount,currencyCode:order.currencyCode,quoteGrandTotal:quote.grandTotal.toFixed(4),quoteCurrencyCode:quote.currencyCode,fxSnapshot:quote.fxSnapshot,note:order.note});
+      if(!variance.ready||order.varianceVsQuote===null||!quote.grandTotal.plus(variance.variance).eq(quote.grandTotal.plus(order.varianceVsQuote)))throw new ConflictException("Purchase order variance changed. Reconcile the order first.");
+      const now=new Date();
+      const existing=await tx.project.findUnique({where:{leadId}});
+      if(existing&&(existing.archivedAt||existing.handoverId!==handover.id||existing.projectCode!==handover.projectCode))throw new ConflictException("Existing project identity requires reconciliation.");
+      const projectCode=existing?.projectCode??await nextProjectCode(tx,now);
+      if(!existing&&handover.projectCode&&handover.projectCode!==projectCode)throw new ConflictException("Existing handover project code requires reconciliation.");
+      const project=existing?await tx.project.update({where:{id:existing.id},data:{purchaseOrderId:order.id,projectManagerId:handover.projectManagerId,updatedById:actor,version:{increment:1}}}):
+        await tx.project.create({data:{leadId,handoverId:handover.id,purchaseOrderId:order.id,projectManagerId:handover.projectManagerId,projectCode,createdById:actor,updatedById:actor}});
+      const documents=await tx.attachment.findMany({where:{archivedAt:null,OR:[{ownerType:"quote",ownerId:quote.id},{ownerType:"library_lead",ownerId:leadId}],file:{status:"READY",scannedAt:{not:null},archivedAt:null}},select:{id:true,fileId:true,ownerType:true,file:{select:{checksum:true}}}});
+      await tx.handover.update({where:{id:handover.id},data:{projectCode,completedAt:now,completedById:actor,updatedById:actor,version:{increment:1}}});
+      await transitionClaimedLead(tx,leadId,"handed_over",actor,"Hand over to execution",handover.projectManagerId);
+      await writeAudit(tx,{actorId:actor,action:"handover.completed",entityType:"handover",entityId:handover.id,diff:{
+        projectId:project.id,projectCode,leadId,quoteId:quote.id,quoteRevision:quote.revision,quoteVersion:quote.version,poId:order.id,poVersion:order.version,poFileId:order.receivedFileId,projectManagerId:handover.projectManagerId,
+        procurement:evidence,documents:documents.map(row=>({attachmentId:row.id,fileId:row.fileId,ownerType:row.ownerType,checksum:row.file.checksum})),
+        checklist:ready.checklist.filter(item=>item.isComplete).map(item=>({id:item.id,key:item.key,completedAt:item.completedAt?.toISOString()??null,completedById:item.completedBy?.id??null})),completedAt:now.toISOString(),recompletion:!!existing
+      }});
+      await notifyProjectLifecycle(tx,leadId,project.id,projectCode,handover.projectManagerId,actor,false);
+      return this.workspace(tx,leadId,actorId);
+    },{timeout:15000});
+  }
+
+  // FR-N7: reopening changes workflow state, not the previously issued project identity.
+  async reopen(leadId:string,input:ReopenHandoverDto,actorId?:string){
+    return this.database.prisma.$transaction(async tx=>{
+      const access=await this.boq.access(tx,actorId);
+      if(!access.admin||!access.actor)throw new ForbiddenException("Administrative reopening requires the existing Admin context.");
+      const reason=input.reason.trim();
+      if(!reason)throw new BadRequestException("Enter the reason for reopening the handover.");
+      const lead=await this.lead(tx,leadId);
+      if(lead.stage.key!=="handed_over"||lead.version!==input.leadVersion)throw new ConflictException("Handover state changed. Reload before reopening.");
+      const claimed=await tx.lead.updateMany({where:{id:leadId,version:input.leadVersion,stageId:lead.stageId,archivedAt:null},data:{version:{increment:1},updatedById:access.actor}});
+      if(!claimed.count)throw new ConflictException("Handover state changed. Reload before reopening.");
+      const handover=await tx.handover.findFirst({where:{leadId,archivedAt:null,completedAt:{not:null}},include:{project:true}});
+      const project=handover?.project;
+      if(!handover||!project||project.archivedAt||!handover.projectManagerId||handover.projectCode!==project.projectCode)throw new ConflictException("Completed project association is unavailable.");
+      await tx.handover.update({where:{id:handover.id},data:{completedAt:null,completedById:null,updatedById:access.actor,version:{increment:1}}});
+      await transitionClaimedLead(tx,leadId,"po_received",access.actor,"Admin reopened handover: "+reason);
+      await writeAudit(tx,{actorId:access.actor,action:"handover.reopened",entityType:"handover",entityId:handover.id,diff:{projectId:project.id,projectCode:project.projectCode,reason,previousCompletedAt:handover.completedAt?.toISOString()??null}});
+      await notifyProjectLifecycle(tx,leadId,project.id,project.projectCode,handover.projectManagerId,access.actor,true);
+      return this.workspace(tx,leadId,actorId);
+    },{timeout:15000});
   }
 }

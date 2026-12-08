@@ -1,3 +1,4 @@
+import { requireOpenHandover } from "../operations/handover-lock.js";
 import { notify } from "../collaboration/notifications.js";
 import {
   BadRequestException,
@@ -720,6 +721,7 @@ export class LeadsService {
       });
       if (!target) throw new BadRequestException("Select an active pipeline stage.");
       if (target.id === lead.stageId) return this.getLeadWithinTransaction(tx, id);
+      await requireOpenHandover(tx,id);
 
       const missing: string[] = [];
       if (target.key === "costing") {

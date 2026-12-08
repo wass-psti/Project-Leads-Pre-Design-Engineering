@@ -3,6 +3,7 @@ import { priceBoqLine, summarizeBoq } from "@plpde/domain";
 import type { BoqPricingContext } from "@plpde/domain";
 import type { Prisma } from "@plpde/database";
 import { DatabaseService } from "../../database/database.module.js";
+import { isHandoverLocked, requireOpenHandover } from "../operations/handover-lock.js";
 import { invalidateProcurement } from "../operations/procurement-evidence.js";
 import { resolveActor, writeAudit } from "../lead-management/shared.js";
 import { decimalText, mapClipboard, noteFlag } from "./boq-helpers.js";
@@ -131,7 +132,7 @@ export class BoqService {
     const snapshot = buildSnapshot(lines, config.context, priceDates, config.staleDays, lead.version);
     const sections = lead.disciplineTemplate?.defaultSections;
     return { snapshot, response: { ...project(snapshot, access.commercial), commercial: access.commercial, admin: access.admin,
-      syntheticCosting: syntheticMode(), units, currencies: config.currencies.map(({ code, name }) => ({ code, name })), sources, issuedQuotes: issued,
+      locked:await isHandoverLocked(tx,id), syntheticCosting: syntheticMode(), units, currencies: config.currencies.map(({ code, name }) => ({ code, name })), sources, issuedQuotes: issued,
       suggestedSections: Array.isArray(sections) ? sections.filter((item): item is string => typeof item === "string") : [] } };
   }
 
@@ -146,6 +147,7 @@ export class BoqService {
       await this.lead(tx, id);
       const claimed = await tx.lead.updateMany({ where: { id, version, archivedAt: null }, data: { version: { increment: 1 }, updatedById: access.actor } });
       if (claimed.count !== 1) throw new ConflictException("The BOQ or lead changed. Reload before saving.");
+      await requireOpenHandover(tx,id);
       const dates = await this.latestDates(tx, id);
       await operation(tx, access, dates);
       await invalidateProcurement(tx,id,access.actor,"BOQ changed",true);

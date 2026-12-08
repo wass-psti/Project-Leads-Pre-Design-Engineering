@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import type { OnModuleInit, OnModuleDestroy } from "@nestjs/common";
 import { DatabaseService } from "../../database/database.module.js";
+import { isHandoverLocked } from "../operations/handover-lock.js";
 import { writeAudit } from "../lead-management/shared.js";
 
 export function manilaDay(date:Date){
@@ -35,6 +36,7 @@ export class QuoteScheduler implements OnModuleInit,OnModuleDestroy{
    const changed=await tx.$transaction(async transaction=>{
     // Same lead-first lock order as quote issue and customer decision.
     await transaction.$queryRaw`SELECT id FROM "leads" WHERE id=${quote.leadId}::uuid FOR UPDATE`;
+    if(await isHandoverLocked(transaction,quote.leadId))return false;
     const result=await transaction.quote.updateMany({where:{id:quote.id,version:quote.version,status:"SENT",validityDate:{lt:today},archivedAt:null},data:{status:"EXPIRED",version:{increment:1}}});
     if(!result.count)return false;
     await transaction.lead.update({where:{id:quote.leadId},data:{version:{increment:1}}});
@@ -48,6 +50,7 @@ export class QuoteScheduler implements OnModuleInit,OnModuleDestroy{
   for(const item of due){
    const changed=await tx.$transaction(async transaction=>{
     await transaction.$queryRaw`SELECT id FROM "leads" WHERE id=${item.leadId}::uuid FOR UPDATE`;
+    if(await isHandoverLocked(transaction,item.leadId))return false;
     if(await transaction.auditLog.findFirst({where:{entityType:"quote_follow_up",entityId:item.id,action:"quote.followup.reminded",archivedAt:null},select:{id:true}}))return false;
     const row=await transaction.quoteFollowUp.findFirst({where:{id:item.id,version:item.version,status:"SCHEDULED",scheduledAt:{lte:now},archivedAt:null,quote:{status:"SENT",archivedAt:null}},include:{quote:{select:{quoteNo:true,revision:true,sentById:true}}}});
     if(!row)return false;

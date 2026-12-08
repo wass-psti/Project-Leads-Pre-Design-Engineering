@@ -26,3 +26,7 @@ export class ChecklistCompletionDto extends HandoverVersionDto {
 export class GenerateProcurementDto extends HandoverVersionDto {
   @IsBoolean() confirmCurrentSuppliers!: boolean;
 }
+
+export class ReopenHandoverDto extends HandoverVersionDto {
+  @IsString() @MaxLength(2000) reason!: string;
+}

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post } from "@nestjs/common";
 import { ApiHeader, ApiTags } from "@nestjs/swagger";
-import { GenerateProcurementDto, ChecklistCompletionDto, ProjectManagerDto, PurchaseOrderDto, UpdatePurchaseOrderDto } from "./handover.dto.js";
+import { HandoverVersionDto, ReopenHandoverDto, GenerateProcurementDto, ChecklistCompletionDto, ProjectManagerDto, PurchaseOrderDto, UpdatePurchaseOrderDto } from "./handover.dto.js";
 import { HandoverService } from "./handover.service.js";
 
 @ApiTags("Handover")
@@ -36,5 +36,13 @@ export class HandoverController {
   @Get("procurement/:format")
   procurementDocument(@Param("leadId",ParseUUIDPipe) leadId:string,@Param("format") format:string,@Headers("x-actor-id") actorId?:string){
     return this.handover.procurementDocument(leadId,format,actorId);
+  }
+  @Post("complete")
+  complete(@Param("leadId",ParseUUIDPipe) leadId:string,@Body() input:HandoverVersionDto,@Headers("x-actor-id") actorId?:string){
+    return this.handover.complete(leadId,input,actorId);
+  }
+  @Post("reopen")
+  reopen(@Param("leadId",ParseUUIDPipe) leadId:string,@Body() input:ReopenHandoverDto,@Headers("x-actor-id") actorId?:string){
+    return this.handover.reopen(leadId,input,actorId);
   }
 }

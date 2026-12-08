@@ -67,27 +67,35 @@ export class ProcurementService {
   private async current(tx:Prisma.TransactionClient,leadId:string){
     const prepared=await this.prepare(tx,leadId);
     const {handover,sourceHash,blockers}=prepared;
-    const none={...prepared,generation:null,files:[] as {variant:Variant;format:Format;filename:string;checksum:string;storageKey:string}[]};
-    if(!handover?.procurementListGeneratedAt||!sourceHash||blockers.length)return none;
+    const none={...prepared,generation:null,files:[] as {fileId:string;variant:Variant;format:Format;filename:string;checksum:string;storageKey:string}[]};
+    if(!handover?.procurementListGeneratedAt||(!handover.completedAt&&(!sourceHash||blockers.length)))return none;
     const log=await tx.auditLog.findFirst({where:{entityType:"handover",entityId:handover.id,action:"handover.procurement.generated",archivedAt:null},orderBy:[{createdAt:"desc"},{id:"desc"}],include:{actor:{select:{name:true}}}});
     const manifest=log?.diff as unknown as Manifest|null|undefined;
-    if(!manifest||manifest.schemaVersion!==1||manifest.generatedAt!==handover.procurementListGeneratedAt.toISOString()||manifest.sourceHash!==sourceHash||
+    if(!manifest||manifest.schemaVersion!==1||manifest.generatedAt!==handover.procurementListGeneratedAt.toISOString()||(!handover.completedAt&&manifest.sourceHash!==sourceHash)||
         !Array.isArray(manifest.files)||manifest.files.length!==4||new Set(manifest.files.map(file=>file.variant+":"+file.format)).size!==4)return none;
     const attachments=await tx.attachment.findMany({where:{ownerId:handover.id,ownerType:{in:variants.map(owner)},fileId:{in:manifest.files.map(file=>file.fileId)},archivedAt:null,file:scanReady},include:{file:true}});
     const files=manifest.files.map(item=>{
       const row=attachments.find(candidate=>candidate.ownerType===owner(item.variant)&&candidate.fileId===item.fileId&&candidate.file.checksum===item.checksum&&candidate.file.mimeType===mime(item.format));
-      return row?{variant:item.variant,format:item.format,filename:row.file.originalName,checksum:item.checksum,storageKey:row.file.storageKey}:null;
+      return row?{fileId:item.fileId,variant:item.variant,format:item.format,filename:row.file.originalName,checksum:item.checksum,storageKey:row.file.storageKey}:null;
     });
     if(files.some(file=>!file))return none;
-    return {...prepared,generation:{generatedAt:manifest.generatedAt,generatedBy:log?.actor?.name??null},files:files.filter(file=>file!==null)};
+    return {...prepared,...(handover.completedAt?{model:manifest.model,sourceHash:manifest.sourceHash,blockers:[]}:{}),generation:{generatedAt:manifest.generatedAt,generatedBy:log?.actor?.name??null},files:files.filter(file=>file!==null)};
   }
 
   async status(tx:Prisma.TransactionClient,leadId:string,commercial:boolean){
     const state=await this.current(tx,leadId);
     const variant:Variant=commercial?"commercial":"public";
-    return {canGenerate:!!state.model&&!state.blockers.length&&!state.generation,
+    return {canGenerate:!state.handover?.completedAt&&!!state.model&&!state.blockers.length&&!state.generation,
       blockers:state.blockers,preview:state.model?projectProcurement(state.model,commercial):null,
       generation:state.generation,documents:state.files.filter(file=>file.variant===variant).map(({format,filename,checksum})=>({format,filename,checksum}))};
+  }
+
+  // Internal conversion evidence; never serialize this commercial manifest to ordinary callers.
+  async conversionEvidence(tx:Prisma.TransactionClient,leadId:string){
+    const state=await this.current(tx,leadId);
+    if(!state.generation||!state.model||!state.sourceHash||!state.po||state.files.length!==4)throw new ConflictException("Generate current procurement documents before handover.");
+    return {quoteId:state.model.quoteId,poId:state.po.id,sourceHash:state.sourceHash,generatedAt:state.generation.generatedAt,
+      boq:state.model.rows.map(row=>({id:row.sourceId,version:row.sourceVersion})),documents:state.files.map(({fileId,variant,format,checksum})=>({fileId,variant,format,checksum}))};
   }
 
   async generate(tx:Prisma.TransactionClient,leadId:string,handoverId:string,actor:string,confirmed:boolean,staged:StagedProcurementFiles){

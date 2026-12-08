@@ -3661,6 +3661,54 @@
           "Handover"
         ]
       }
+    },
+    "/api/v1/leads/{leadId}/handover/complete": {
+      "post": {
+        "operationId": "HandoverController_complete",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Handover"
+        ]
+      }
+    },
+    "/api/v1/leads/{leadId}/handover/reopen": {
+      "post": {
+        "operationId": "HandoverController_reopen",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "description": "Optional active team member ID used for audit attribution.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Handover"
+        ]
+      }
     }
   },
   "info": {

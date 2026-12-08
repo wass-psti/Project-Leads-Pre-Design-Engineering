@@ -2,6 +2,9 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import type { Prisma } from "@plpde/database";
 import { convertCurrency, MissingFxRateError, priceBoqLine, quoteTotals, summarizeBoq } from "@plpde/domain";
 import { DatabaseService } from "../../database/database.module.js";
+import { isHandoverLocked, requireOpenHandover } from "../operations/handover-lock.js";
+import { transitionClaimedLead } from "../operations/project-lifecycle.js";
+import { notify } from "../collaboration/notifications.js";
 import { invalidateProcurement } from "../operations/procurement-evidence.js";
 import { writeAudit } from "../lead-management/shared.js";
 import { BoqService } from "./boq.service.js";
@@ -100,7 +103,7 @@ export class QuoteService {
       const followUps=await tx.quoteFollowUp.findMany({where:{leadId,archivedAt:null},orderBy:{scheduledAt:"asc"},select:{id:true,quoteId:true,version:true,status:true,scheduledAt:true,completedAt:true,notes:true,assignedTo:{select:{name:true}}}});
       const reminders=await tx.auditLog.findMany({where:{entityType:"quote_follow_up",entityId:{in:followUps.map(row=>row.id)},action:"quote.followup.reminded",archivedAt:null},select:{entityId:true,createdAt:true}});
       const reminded=new Map(reminders.map(row=>[row.entityId,row.createdAt]));
-      return {commercial:access.commercial,admin:access.admin,leadVersion:lead.version,contacts,policy,quotes:rows.map(row=>projection(row,access.commercial)),followUps:followUps.map(row=>({...row,remindedAt:reminded.get(row.id)??null}))};
+      return {commercial:access.commercial,admin:access.admin,locked:await isHandoverLocked(tx,leadId),leadVersion:lead.version,contacts,policy,quotes:rows.map(row=>projection(row,access.commercial)),followUps:followUps.map(row=>({...row,remindedAt:reminded.get(row.id)??null}))};
     },{isolationLevel:"RepeatableRead"});
   }
   async preview(leadId:string,input:QuoteDraftDto,actorId?:string){
@@ -116,6 +119,7 @@ export class QuoteService {
   private async claimLead(tx:Prisma.TransactionClient,id:string,version:number,actor:string|null){
     const result=await tx.lead.updateMany({where:{id,version,archivedAt:null},data:{version:{increment:1},updatedById:actor}});
     if(result.count!==1)throw new ConflictException("Lead or BOQ changed. Reload before preparing quotation.");
+    await requireOpenHandover(tx,id);
   }
   private async nextNo(tx:Prisma.TransactionClient,year:string){
     // Transaction-scoped lock serializes allocations across leads; unique database key is the final guard.
@@ -294,6 +298,11 @@ export class QuoteService {
       if(!row.sentAt||!row.validityDate||row.validityDate.toISOString().slice(0,10)<day(new Date()))throw new ConflictException("Only a current valid sent quotation can be accepted or rejected.");
       await this.claimQuote(tx,row,input.version,"SENT",actor);
       await tx.quote.update({where:{id},data:{status:input.status,acceptedAt:input.status==="ACCEPTED"?new Date():null}});
+      if(input.status==="ACCEPTED"){
+        await transitionClaimedLead(tx,leadId,"po_received",actor,"Customer accepted quotation "+row.quoteNo+"-R"+row.revision);
+        const team=await tx.leadAssignee.findMany({where:{leadId,archivedAt:null},select:{userId:true}});
+        await notify(tx,team.map(item=>item.userId),"stage","lead",leadId,{leadId,stage:"po_received"},actor);
+      }
       await tx.quoteFollowUp.updateMany({where:{quoteId:id,status:"SCHEDULED"},data:{status:"CANCELLED",version:{increment:1},updatedById:actor}});
       await tx.post.create({data:{leadId,authorId:actor,kind:"SYSTEM",body:"Quotation "+row.quoteNo+"-R"+row.revision+" "+input.status.toLowerCase()+".",createdById:actor,updatedById:actor}});
       await writeAudit(tx,{actorId:actor,action:"quote."+input.status.toLowerCase(),entityType:"quote",entityId:id,diff:json({status:input.status,note:input.note??null})});
@@ -307,6 +316,7 @@ export class QuoteService {
       const notes=input.notes.trim();
       if(!notes)throw new BadRequestException("Record the customer contact outcome.");
       await tx.$queryRaw`SELECT id FROM "leads" WHERE id=${leadId}::uuid FOR UPDATE`;
+      await requireOpenHandover(tx,leadId);
       const row=await tx.quoteFollowUp.findFirst({where:{id,leadId,archivedAt:null,status:"SCHEDULED",quote:{status:"SENT",archivedAt:null}},include:{quote:{select:{quoteNo:true,revision:true}}}});
       if(!row)throw new ConflictException("Follow-up unavailable or completed.");
       const result=await tx.quoteFollowUp.updateMany({where:{id,leadId,version:input.version,status:"SCHEDULED",archivedAt:null},data:{status:"COMPLETED",completedAt:new Date(),notes,version:{increment:1},updatedById:actor}});
