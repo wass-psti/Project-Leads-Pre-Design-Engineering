@@ -1,3 +1,5 @@
+import { hostedSessionMode,restoreSession } from "./hosted-session";
+
 export class ApiError extends Error {
   readonly status: number;
   readonly payload: unknown;
@@ -38,18 +40,21 @@ export async function apiFetch<T>(
     headers.set("content-type", "application/json");
   }
 
-  if (typeof window !== "undefined") {
+  if (typeof window !== "undefined" && !hostedSessionMode) {
     const actorId = window.localStorage.getItem("plpde.operatorId");
     if (actorId) headers.set("x-actor-id", actorId);
   }
 
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl}${path}`, {
-      ...init,
-      headers,
-      cache: "no-store"
-    });
+    const send=()=>fetch(`${apiBaseUrl}${path}`,{...init,headers,cache:"no-store"});
+    response=await send();
+    if(hostedSessionMode&&typeof window!=="undefined"&&response.status===401){
+      const session=await restoreSession();
+      if(!session.authenticated)window.dispatchEvent(new Event("plpde:session-ended"));
+      else if(!init.method||init.method.toUpperCase()==="GET")response=await send();
+      // Never replay a business mutation automatically.
+    }
   } catch {
     throw new ApiError(
       "Couldn't reach the Project Leads API. Check that the API service is running and try again.",

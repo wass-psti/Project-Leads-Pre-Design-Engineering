@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { HostedSessionGate } from "@/components/hosted-session-gate";
 import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/500.css";
 import "@fontsource/barlow/600.css";
@@ -17,7 +18,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" style={{ colorScheme: "light" }}>
-      <body>{children}</body>
+      <body><HostedSessionGate>{children}</HostedSessionGate></body>
     </html>
   );
 }

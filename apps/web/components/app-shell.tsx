@@ -21,6 +21,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { apiFetch } from "@/lib/api";
+import { hostedSessionMode } from "@/lib/hosted-session";
 
 type NavigationItem = {
   label: string;
@@ -168,7 +169,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="font-medium text-ink">Project Leads</span>
           </div>
           <Link href="/notifications" className="flex items-center gap-1 text-sm" aria-label={"Notifications, "+unread+" unread"}><Bell size={17}/><span>{unread}</span></Link>
-          <label className="operator-select">
+          {!hostedSessionMode&&<label className="operator-select">
             <span>Audit attribution (optional)</span>
             <select
               aria-label="Current operator for audit attribution"
@@ -180,7 +181,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <option key={user.id} value={user.id}>{user.name} · {user.role.name}</option>
               ))}
             </select>
-          </label>
+          </label>}
         </header>
         <main className="page-content">{children}</main>
       </div>
