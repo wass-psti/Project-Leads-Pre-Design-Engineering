@@ -36,7 +36,8 @@ test("CP-PL-PDE-01E RFQ lifecycle and application",async({page,request})=>{
  await test.step("Hide RFQ navigation and data when selecting an ordinary synthetic role",async()=>{
    const response=await request.post(api+"/users",{data:{name:"RFQ Browser Engineer",email:"rfq-browser-engineer@example.test",roleKey:"engineer"}});expect(response.status()).toBe(201);const engineer=await response.json();
    await page.goto(web+"/rfqs");await expect(findRow()).toContainText("APPLIED");await page.getByLabel("Current operator for audit attribution").selectOption(engineer.id);
-   await expect(page.getByText("RFQ data is unavailable outside the synthetic commercial context.",{exact:true})).toBeVisible();await expect(page.getByRole("link",{name:"Supplier RFQs",exact:true})).toHaveCount(0);
+   await expect(page.getByText("RFQ data requires commercial access.",{exact:true})).toBeVisible();await expect(page.getByRole("link",{name:"Supplier RFQs",exact:true})).toHaveCount(0);
+   await expect(findRow()).toHaveCount(0);await expect(page.getByRole("form",{name:"RFQ draft editor"})).toHaveCount(0);
    const denied=await request.get(api+"/rfqs",{headers:{"x-actor-id":engineer.id}});expect(denied.status()).toBe(403);
  });
 });
