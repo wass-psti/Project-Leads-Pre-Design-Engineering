@@ -3709,6 +3709,20 @@
           "Handover"
         ]
       }
+    },
+    "/api/v1/identity/session": {
+      "get": {
+        "operationId": "IdentityController_session",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Identity"
+        ]
+      }
     }
   },
   "info": {

@@ -7,7 +7,7 @@ describe("Hosted operation inventory",()=>{
     const document=JSON.parse(readFileSync(new URL("../../../../docs/api/openapi.generated.json",import.meta.url),"utf8")) as {paths:Record<string,Record<string,{operationId:string}>>};
     const expected=Object.entries(document.paths).flatMap(([path,methods])=>Object.entries(methods).filter(([method])=>["get","post","put","patch","delete"].includes(method)).map(([method,operation])=>({id:operation.operationId,method:method.toUpperCase(),path})));
     expect(operations.map(({id,method,path})=>({id,method,path}))).toEqual(expected);
-    expect(new Set(operations.map(row=>row.id)).size).toBe(155);
+    expect(new Set(operations.map(row=>row.id)).size).toBe(156);
     for(const row of operations)expect(row.roles.every(role=>roleKeys.includes(role))).toBe(true);
   });
   it("retains the four existing roles and denies unknown operations",()=>{

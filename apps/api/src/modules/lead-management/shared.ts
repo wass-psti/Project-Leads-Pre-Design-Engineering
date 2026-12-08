@@ -1,10 +1,13 @@
-import { BadRequestException } from "@nestjs/common";
+import { currentHostedActor } from "../../identity/request-identity.js";
+import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import type { Prisma } from "@plpde/database";
 
 export async function resolveActor(
   tx: Prisma.TransactionClient,
   actorId?: string
 ): Promise<string | null> {
+  const hosted=currentHostedActor();
+  if(hosted&&actorId!==hosted.id)throw new ForbiddenException("Actor attribution must match the authenticated identity.");
   if (!actorId) return null;
 
   const actor = await tx.user.findFirst({

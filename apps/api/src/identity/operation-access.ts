@@ -1,6 +1,5 @@
 // Hosted activation inventory reconciled against the generated API contract.
-// This is not registered as a global guard yet. Conditions require enforcement
-// at the corresponding request or transactional service boundary.
+// Used by the hosted request guard. Conditional field rules remain transactional.
 export const roleKeys = ["admin", "sales_estimator", "engineer", "viewer"] as const;
 export type RoleKey = typeof roleKeys[number];
 export type Condition = "own-user" | "engineer-note-only" | "delivery-deferred";
@@ -161,6 +160,7 @@ export const operations: readonly OperationAccess[] = [
   {"id":"HandoverController_procurementDocument","method":"GET","path":"/api/v1/leads/{leadId}/handover/procurement/{format}","roles":["admin","sales_estimator","engineer","viewer"]},
   {"id":"HandoverController_complete","method":"POST","path":"/api/v1/leads/{leadId}/handover/complete","roles":["admin","sales_estimator"]},
   {"id":"HandoverController_reopen","method":"POST","path":"/api/v1/leads/{leadId}/handover/reopen","roles":["admin"]},
+  {"id":"IdentityController_session","method":"GET","path":"/api/v1/identity/session","roles":["admin","sales_estimator","engineer","viewer"]},
 ];
 
 export function accessFor(operationId: string, role: RoleKey) {

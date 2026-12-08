@@ -1,3 +1,4 @@
+import { currentHostedActor, disposableIdentityMode } from "../../identity/request-identity.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { priceBoqLine, summarizeBoq } from "@plpde/domain";
 import type { BoqPricingContext } from "@plpde/domain";
@@ -41,13 +42,7 @@ function buildSnapshot(lines: Line[], context: BoqPricingContext, priceDates: Pr
 
 // Never rely on selectable audit attribution as authenticated authorization.
 // The privileged projection is restricted to explicit disposable CI/local synthetic data.
-function syntheticMode() {
-  if (process.env.PLPDE_SYNTHETIC_COSTING !== "true" || !process.env.DATABASE_URL) return false;
-  try {
-    const db = new URL(process.env.DATABASE_URL);
-    return ["localhost", "127.0.0.1"].includes(db.hostname) && db.pathname === "/plpde" && process.env.CI === "true";
-  } catch { return false; }
-}
+function syntheticMode() { return disposableIdentityMode(); }
 
 function project(snapshot: Snapshot, commercial: boolean) {
   const lines = snapshot.lines.map((line) => ({
@@ -72,7 +67,8 @@ export class BoqService {
 
   async access(tx: Prisma.TransactionClient, actorId?: string): Promise<Access> {
     const actor = await resolveActor(tx, actorId);
-    if (!actor || !syntheticMode()) return { actor, commercial: false, admin: false };
+    const hosted=currentHostedActor();
+    if (!actor || (!syntheticMode()&&hosted?.id!==actor)) return { actor, commercial: false, admin: false };
     const user = await tx.user.findUnique({ where: { id: actor }, select: { role: { select: { key: true, isActive: true, archivedAt: true } } } });
     const role = user?.role;
     const enabled = Boolean(role?.isActive && !role.archivedAt);
@@ -217,6 +213,18 @@ export class BoqService {
     return this.mutate(id, input.version, actorId, "update", async (tx, access, dates) => {
       const line = await tx.boqLine.findFirst({ where: { id: lineId, leadId: id, archivedAt: null }, include: lineInclude });
       if (!line) throw new NotFoundException("BOQ line not found.");
+      // Engineers may change notes, not material identity, quantity, units or price.
+      if(currentHostedActor()?.role==="engineer"){
+        if(input.buyingPrice!==undefined||input.buyingCurrencyCode!==undefined||input.refreshPrice===true||
+           input.description.trim()!==line.description||(input.section?.trim()||null)!==line.section||
+           (input.modelPartNo?.trim()||null)!==line.modelPartNo||
+           !line.quantity.eq(decimalText(input.quantity,"Quantity",false))||await this.unit(tx,input.unit)!==line.unitId){
+          throw new ForbiddenException("Engineers may edit BOQ notes only.");
+        }
+        const updated=await tx.boqLine.updateMany({where:{id:lineId,leadId:id,version:input.lineVersion,archivedAt:null},data:{note:input.note??null,noteFlag:noteFlag(input.note??null),updatedById:access.actor,version:{increment:1}}});
+        if(!updated.count)throw new ConflictException("The BOQ line changed.");
+        return;
+      }
       const { data, refresh } = await this.normalized(tx, input, access, line);
       const updated = await tx.boqLine.updateMany({ where: { id: lineId, leadId: id, version: input.lineVersion, archivedAt: null }, data: { ...data, updatedById: access.actor, version: { increment: 1 } } });
       if (updated.count !== 1) throw new ConflictException("The BOQ line changed.");

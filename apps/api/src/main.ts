@@ -2,13 +2,17 @@ import "reflect-metadata";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { disposableIdentityMode } from "./identity/request-identity.js";
+import { identityConfiguration } from "./identity/provider-identity.js";
 import { AppModule } from "./app.module.js";
 
 async function bootstrap() {
+  const synthetic=disposableIdentityMode();
+  if(!synthetic)identityConfiguration(process.env);
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api/v1");
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }));
-  app.enableCors({ origin: true });
+  if(synthetic)app.enableCors({ origin: true });
 
   const openApiConfig = new DocumentBuilder()
     .setOpenAPIVersion("3.1.0")
@@ -18,7 +22,7 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, openApiConfig);
-  SwaggerModule.setup("api/docs", app, document);
+  if(synthetic)SwaggerModule.setup("api/docs", app, document);
 
   app.enableShutdownHooks();
   const port = Number(process.env.API_PORT ?? 4000);

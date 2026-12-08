@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { HostedIdentityModule } from "./identity/hosted-runtime.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { AdminModule } from "./modules/admin/admin.module.js";
 import { CollaborationModule } from "./modules/collaboration/collaboration.module.js";
@@ -19,7 +20,8 @@ import { ReportingModule } from "./modules/reporting/reporting.module.js";
     CollaborationModule,
     OperationsModule,
     ReportingModule,
-    AdminModule
+    AdminModule,
+    HostedIdentityModule
   ]
 })
 export class AppModule {}
