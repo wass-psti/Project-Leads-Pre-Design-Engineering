@@ -2,6 +2,7 @@ import { ValidationPipe } from "@nestjs/common";
 import type { INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { afterAll,beforeAll,describe,expect,it } from "vitest";
+import { withHostedFixture } from "../../identity/hosted-http-fixture.js";
 import { AppModule } from "../../app.module.js";
 import { DatabaseService } from "../../database/database.module.js";
 
@@ -51,8 +52,17 @@ describe.skipIf(!enabled)("CP-PL-PDE-01E catalog and supplier foundation",()=>{
    expect(found).not.toHaveProperty("listBuyingPrice");expect(found).not.toHaveProperty("currencyCode");
    await send("/products","POST",{...data,partNo:"denied"},403,engineer);
    const before=process.env.PLPDE_SYNTHETIC_COSTING;delete process.env.PLPDE_SYNTHETIC_COSTING;
-   try {expect((await send("/products")).commercial).toBe(false);}
+   try {const blocked=await send("/products","GET",undefined,503);expect(blocked).not.toHaveProperty("products");}
    finally{if(before!==undefined)process.env.PLPDE_SYNTHETIC_COSTING=before;}
+   await withHostedFixture({admin,engineer},async headers=>{
+     const result=await fetch(base+"/products",{headers:headers("engineer")});
+     expect(result.status).toBe(200);
+     const data=record(await result.json());
+     expect(data.commercial).toBe(false);
+     const row=(data.products as Data[]).find(item=>item.id===productId);
+     expect(row).toBeDefined();
+     expect(row).not.toHaveProperty("listBuyingPrice");expect(row).not.toHaveProperty("currencyCode");
+   });
  });
  it("FR-K4 previews mapped imports and rolls back a duplicate batch",async()=>{
    const data={text:"Part\tDescription\tUnit\tBrand\nCAT-IMPORT-1\tSensor\tpcs\tAlpha\nCAT-IMPORT-1\tSensor B\tpc\tBeta",mapping:{partNo:0,description:1,unit:2,brand:3},hasHeader:true};

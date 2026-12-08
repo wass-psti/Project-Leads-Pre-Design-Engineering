@@ -196,14 +196,17 @@ describe.skipIf(!enabled)("CP-PL-PDE-01D BOQ PostgreSQL acceptance", () => {
       await send(endpoint + "/lines", "POST", { ...item, version: view.version, buyingPrice: "1", buyingCurrencyCode: "PHP" }, 403, actor);
     }
     expect((await send(endpoint, "GET", undefined, 200, sales)).commercial).toBe(true);
+    const snapshot=await send(endpoint);
     const value = process.env.PLPDE_SYNTHETIC_COSTING;
     delete process.env.PLPDE_SYNTHETIC_COSTING;
     try {
-      const view = await send(endpoint);
-      expect(view.commercial).toBe(false);
-      expect(lines(view)[0]).not.toHaveProperty("buyingPrice");
-      await send(endpoint + "/lines", "POST", { ...item, version: view.version, buyingPrice: "1", buyingCurrencyCode: "PHP" }, 403);
+      // A non-disposable request now requires genuine configured identity, even for reads.
+      const view=await send(endpoint,"GET",undefined,503);
+      expect(view).not.toHaveProperty("lines");
+      expect(view).not.toHaveProperty("totals");
+      await send(endpoint + "/lines", "POST", { ...item, version: snapshot.version, buyingPrice: "1", buyingCurrencyCode: "PHP" }, 503);
     } finally { if (value !== undefined) process.env.PLPDE_SYNTHETIC_COSTING = value; }
+    expect((await send(endpoint)).version).toBe(snapshot.version);
   });
 
   it("applies effective global markup without rewriting historical quote snapshots", async () => {
