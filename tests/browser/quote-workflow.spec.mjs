@@ -39,7 +39,13 @@ test("CP-PL-PDE-01F quotation draft workspace",async({page,request})=>{
    const editor=page.getByRole("form",{name:"Quotation draft editor"});await editor.getByLabel("Payment terms").fill("45 days");await editor.getByRole("button",{name:"Preview quotation"}).click();await expect(page.getByText("Ready to save draft.",{exact:true})).toBeVisible();await page.getByRole("button",{name:"Save quotation draft"}).click();await expect(page.getByText("Quotation draft saved.",{exact:true})).toBeVisible();
    await expect(table.getByRole("row").filter({hasText:"-R1"})).toContainText("SENT");await expect(table.getByRole("row").filter({hasText:"-R2"})).toContainText("DRAFT");
    await page.getByRole("form",{name:"Issue quotation"}).getByRole("button",{name:"Send test quotation"}).click();await expect(page.getByText("Quotation sent to disposable mailbox.",{exact:true})).toBeVisible({timeout:30000});
-   await expect(table.getByRole("row").filter({hasText:"-R1"})).toContainText("SUPERSEDED");await expect(table.getByRole("row").filter({hasText:"-R2"})).toContainText("SENT");await page.getByLabel("Customer decision note").fill("Accepted.");await page.getByRole("button",{name:"Record acceptance"}).click();await expect(table.getByRole("row").filter({hasText:"-R2"})).toContainText("ACCEPTED");
+   await expect(table.getByRole("row").filter({hasText:"-R1"})).toContainText("SUPERSEDED");await expect(table.getByRole("row").filter({hasText:"-R2"})).toContainText("SENT");
+   await page.getByRole("tab",{name:"Handover",exact:true}).click();
+   await expect(page.getByText("Move the lead to PO received in Overview after recording an accepted quotation.")).toBeVisible();
+   await expect(page.getByRole("button",{name:"Hand over to execution"})).toBeDisabled();
+   await page.getByRole("tab",{name:/^Quotes/}).click();
+   await table.getByRole("row").filter({hasText:"-R2"}).getByRole("button",{name:"View quotation"}).click();
+   await page.getByLabel("Customer decision note").fill("Accepted.");await page.getByRole("button",{name:"Record acceptance"}).click();await expect(table.getByRole("row").filter({hasText:"-R2"})).toContainText("ACCEPTED");
  });
  await test.step("Persist tender and upload/download an actual bid document",async()=>{
    const form=page.getByRole("form",{name:"Tender editor"});await form.getByLabel("Submission deadline (PHT)").fill("2027-01-03T10:00");await form.getByLabel("Bid bond status").fill("Requested");await form.getByRole("button",{name:"Save tender"}).click();await expect(page.getByText("Tender saved.",{exact:true})).toBeVisible();

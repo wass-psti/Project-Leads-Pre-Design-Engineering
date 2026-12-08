@@ -7,6 +7,7 @@ import { unzipSync,strFromU8 } from "fflate";
 import { PhotoScanner } from "../engineering/photo-scanner.js";
 import { SitePhotoStorage } from "../engineering/site-photo-storage.js";
 import { extractDocumentText } from "../collaboration/document-text.js";
+import { QuoteScheduler } from "../commercial/quote-scheduler.js";
 import { AppModule } from "../../app.module.js";
 import { DatabaseService } from "../../database/database.module.js";
 
@@ -243,5 +244,145 @@ describe.skipIf(!enabled)("CP-PL-PDE-01H.1 purchase order and handover",()=>{
     await send(procurementEndpoint()+"/procurement/xlsx","GET",undefined,404,manager);
     expect(await db.prisma.attachment.count({where:{ownerId:handoverId,ownerType:{in:["procurement_public","procurement_commercial"]}}})).toBe(8);
     expect(await db.prisma.handover.findUnique({where:{leadId:otherLead},select:{procurementListGeneratedAt:true}})).toEqual({procurementListGeneratedAt:null});
+  },120000);
+
+  // FR-N6/N7 — conversion, locks and reopening in disposable PostgreSQL.
+  const convert=(path:string,workspace:Data,status=201,actor=admin)=>send(path+"/complete","POST",{leadVersion:workspace.leadVersion},status,actor);
+  let secondProjectLead="",secondProjectEndpoint="";
+  async function prepareConversion(path:string,workspace:Data,managerId:string){
+    workspace=await send(path+"/manager","PATCH",{leadVersion:workspace.leadVersion,projectManagerId:managerId});
+    for(const key of ["scope_boq_approved","po_checked","documents_transferred","kickoff_scheduled","client_informed"]){
+      const item=rows(workspace.checklist).find(row=>row.key===key)!;
+      if(!item.isComplete)workspace=await send(path+"/checklist/"+item.id,"PATCH",{leadVersion:workspace.leadVersion,isComplete:true});
+    }
+    if(!record(workspace.procurement).generation)workspace=await send(path+"/procurement","POST",generationInput(workspace),201);
+    expect(workspace.blockers).toEqual([]);
+    expect(workspace.project).toBeNull();
+    expect(record(workspace.handover).projectCode).toBeNull();
+    return workspace;
+  }
+
+  it("AC-R4-1 blocks incomplete conversion and rolls back project creation when stage configuration is unavailable",async()=>{
+    const path=procurementEndpoint();
+    const incomplete=await send(path);
+    expect(rows(incomplete.blockers).length).toBeGreaterThan(0);
+    await convert(path,incomplete,409);
+    expect(await send(path)).toEqual(incomplete);
+    const ready=await prepareConversion(path,incomplete,admin);
+    await convert(path,ready,403,manager);
+    await convert(path,{...ready,leadVersion:Number(ready.leadVersion)-1},409);
+    const target=await db.prisma.stageDefinition.findFirstOrThrow({where:{key:"handed_over",isActive:true}});
+    const notices=await db.prisma.notification.count({where:{entityId:otherLead}});
+    try{
+      await db.prisma.stageDefinition.update({where:{id:target.id},data:{isActive:false}});
+      await convert(path,ready,409);
+    }finally{await db.prisma.stageDefinition.update({where:{id:target.id},data:{isActive:true}});}
+    expect(await db.prisma.project.count({where:{leadId:otherLead}})).toBe(0);
+    expect(await db.prisma.notification.count({where:{entityId:otherLead}})).toBe(notices);
+    expect(await db.prisma.auditLog.count({where:{entityId:String(record(ready.handover).id),action:"handover.completed"}})).toBe(0);
+    expect(await send(path)).toEqual(ready);
+  },90000);
+
+  it("AC-R4-2 serializes competing conversion requests across leads and preserves source evidence",async()=>{
+    const source=await db.prisma.lead.findUniqueOrThrow({where:{id:otherLead}});
+    const next=await send("/leads","POST",{name:"Second conversion fixture "+crypto.randomUUID(),clientId:source.clientId,typeKey:"project",sourceKey:"email",assignees:[{userId:admin,roleOnLead:"lead engineer"}],designObjectives:"PLC upgrade",scopeIn:"Automation",scopeOut:"Civil",timelineStart:"2026-12-15",timelineEnd:"2027-01-15"},201);
+    secondProjectLead=String(next.id);secondProjectEndpoint="/leads/"+secondProjectLead+"/handover";
+    await send("/leads/"+secondProjectLead+"/boq/lines","POST",{version:next.version,...procurementInput},201);
+    const line=await db.prisma.boqLine.findFirstOrThrow({where:{leadId:secondProjectLead,archivedAt:null},include:{unit:true}});
+    const quote=await db.prisma.quote.create({data:{leadId:secondProjectLead,quoteNo:"TEST-HO-CONVERT-"+crypto.randomUUID(),status:"ACCEPTED",currencyCode:"PHP",markupPctSnapshot:"35",fxSnapshot:{quoteCurrencyCode:"PHP",baseCurrencyCode:"PHP",calculationDate:"2026-12-07T00:00:00Z",rates:[]},taxRuleSnapshot:{},taxRateSnapshot:"0",subtotal:"540",grandTotal:"540",costTotal:"400",sentAt:new Date(),acceptedAt:new Date(),
+      customerSnapshot:{schemaVersion:1,currencyCode:"PHP",minorUnit:2,lines:[{boqLineId:line.id,position:line.position,description:line.description,partNo:line.modelPartNo,quantity:"2",unit:line.unit.code,note:null}]},
+      lines:{create:{boqLineId:line.id,description:line.description,quantity:"2",unit:line.unit.code,note:line.note,unitCost:"200",unitPrice:"270",lineTotal:"540"}}}});
+    let workspace=await send(secondProjectEndpoint);
+    await send("/leads/"+secondProjectLead+"/stage","POST",{version:workspace.leadVersion,stageKey:"po_received"},201);
+    const attachment=await upload(secondProjectLead);
+    workspace=await send(secondProjectEndpoint);
+    workspace=await send(secondProjectEndpoint+"/purchase-orders","POST",{leadVersion:workspace.leadVersion,quoteId:quote.id,poNo:"PO-SECOND-PROJECT",poDate:"2026-12-07",amount:"540",currencyCode:"PHP",attachmentId:attachment.id},201);
+    const secondReady=await prepareConversion(secondProjectEndpoint,workspace,manager);
+    const path=procurementEndpoint(),firstReady=await send(path);
+    const [a,b,c]=await Promise.all([
+      request(path+"/complete","POST",{leadVersion:firstReady.leadVersion}),
+      request(path+"/complete","POST",{leadVersion:firstReady.leadVersion}),
+      request(secondProjectEndpoint+"/complete","POST",{leadVersion:secondReady.leadVersion})
+    ]);
+    expect([a.status,b.status].sort()).toEqual([201,409]);expect(c.status,JSON.stringify(c.payload)).toBe(201);
+    const first=await send(path),second=await send(secondProjectEndpoint);
+    const one=record(first.project),two=record(second.project);
+    expect(first.stageKey).toBe("handed_over");expect(second.stageKey).toBe("handed_over");
+    expect(one.projectCode).toMatch(/^PRJ-\d{4}-\d{3,}$/);expect(two.projectCode).toMatch(/^PRJ-\d{4}-\d{3,}$/);
+    expect(one.projectCode).not.toBe(two.projectCode);
+    expect(Math.abs(Number(String(one.projectCode).split("-").at(-1))-Number(String(two.projectCode).split("-").at(-1)))).toBe(1);
+    expect(first.editable).toBe(false);expect(first.locked).toBe(true);expect(first.canReopen).toBe(true);
+    expect(await db.prisma.project.count({where:{leadId:otherLead}})).toBe(1);
+    expect(await db.prisma.lead.findUniqueOrThrow({where:{id:otherLead}})).toMatchObject({projectManagerId:admin});
+    const evidence=await db.prisma.auditLog.findFirstOrThrow({where:{entityId:String(record(first.handover).id),action:"handover.completed"}});
+    const diff=record(evidence.diff);
+    expect(diff).toMatchObject({projectId:one.id,projectCode:one.projectCode,quoteId:otherQuote,poId:one.purchaseOrderId,projectManagerId:admin,recompletion:false});
+    expect(rows(record(diff.procurement).documents)).toHaveLength(4);
+    expect(rows(record(diff.procurement).boq)[0]).toMatchObject({id:procurementLineId});
+    expect(rows(diff.checklist)).toHaveLength(6);
+    expect(rows(diff.documents).some(row=>row.fileId===diff.poFileId)).toBe(true);
+    const notice=await db.prisma.notification.findMany({where:{entityId:otherLead,type:"stage",userId:admin}});
+    expect(notice.filter(row=>record(row.payload).event==="handover.completed")).toHaveLength(1);
+    const secondNotices=await db.prisma.notification.findMany({where:{entityId:secondProjectLead,type:"stage"}});
+    expect(secondNotices.filter(row=>record(row.payload).event==="handover.completed").map(row=>row.userId).sort()).toEqual([admin,manager].sort());
+    expect(await send(path)).toEqual(first);
+    const ordinary=await send(path,"GET",undefined,200,manager);
+    expect(ordinary.canReopen).toBe(false);expect(record(record(ordinary.procurement).preview)).not.toHaveProperty("budgetTotal");
+  },120000);
+
+  it("FR-N7 denies direct, indirect and scheduled mutations and preserves the issued procurement snapshot",async()=>{
+    const path=procurementEndpoint(),before=await send(path),order=rows(before.orders)[0]!;
+    await send(procurementBoq()+"/lines","POST",{version:before.leadVersion,...procurementInput},409);
+    await send("/leads/"+otherLead+"/quotes","POST",{leadVersion:before.leadVersion,showNotes:false},409);
+    await send(path+"/purchase-orders/"+order.id,"PATCH",{leadVersion:before.leadVersion,version:order.version,quoteId:otherQuote,poNo:"DENIED",poDate:"2026-12-07",amount:"540",currencyCode:"PHP",attachmentId:procurementAttachmentId},409);
+    await send("/leads/"+otherLead+"/stage","POST",{version:before.leadVersion,stageKey:"engineering"},409);
+    const line=await db.prisma.boqLine.findUniqueOrThrow({where:{id:procurementLineId},include:{supplier:true}});
+    const rfq=await db.prisma.rfq.create({data:{leadId:otherLead,supplierId:line.supplierId!,rfqNo:"LOCK-"+crypto.randomUUID(),status:"REPLIED",lines:{create:{boqLineId:line.id,description:line.description,quantity:line.quantity,unit:"pc",quotedPrice:"50",quotedCurrencyCode:"PHP"}}},include:{lines:true}});
+    await send("/rfqs/"+rfq.id+"/apply","POST",{version:rfq.version,leadVersion:before.leadVersion,lineIds:[rfq.lines[0]!.id],syncCatalog:false},409);
+    expect((await db.prisma.rfq.findUniqueOrThrow({where:{id:rfq.id}})).status).toBe("REPLIED");
+    const scheduled=await db.prisma.quote.create({data:{leadId:otherLead,quoteNo:"LOCK-"+crypto.randomUUID(),status:"SENT",currencyCode:"PHP",markupPctSnapshot:"35",fxSnapshot:{},taxRuleSnapshot:{},taxRateSnapshot:"0",sentAt:new Date(),validityDate:new Date("2020-01-01")}});
+    try{
+      await app.get(QuoteScheduler).runDue(new Date());
+      expect((await db.prisma.quote.findUniqueOrThrow({where:{id:scheduled.id}})).status).toBe("SENT");
+    }finally{await db.prisma.quote.update({where:{id:scheduled.id},data:{archivedAt:new Date()}});}
+    const download=await send(path+"/procurement/pdf","GET",undefined,200,manager);
+    const supplier=line.supplier!;
+    try{
+      await db.prisma.supplier.update({where:{id:supplier.id},data:{name:"Changed after handover"}});
+      const frozen=await send(path,"GET",undefined,200,manager);
+      expect(rows(record(record(frozen.procurement).preview).rows)[0]?.supplier).toBe(supplier.name);
+      const same=await send(path+"/procurement/pdf","GET",undefined,200,manager);
+      expect(same.checksum).toBe(download.checksum);
+      expect(createHash("sha256").update(Buffer.from(await (await fetch(String(same.url))).arrayBuffer())).digest("hex")).toBe(download.checksum);
+    }finally{await db.prisma.supplier.update({where:{id:supplier.id},data:{name:supplier.name}});}
+    expect(await send(path)).toEqual(before);
+  },90000);
+
+  it("AC-R4-3 requires Admin reopening and reason, permits correction and preserves project identity on re-completion",async()=>{
+    const path=procurementEndpoint(),before=await send(path),project=record(before.project);
+    const reopen={leadVersion:before.leadVersion,reason:"Disposable correction requested"};
+    await send(path+"/reopen","POST",reopen,403,manager);
+    await send(path+"/reopen","POST",reopen,403,sales);
+    await send(path+"/reopen","POST",{...reopen,reason:"   "},400);
+    await send(path+"/reopen","POST",{...reopen,leadVersion:Number(before.leadVersion)-1},409);
+    expect(await send(path)).toEqual(before);
+    let opened=await send(path+"/reopen","POST",reopen,201);
+    expect(opened.stageKey).toBe("po_received");expect(opened.editable).toBe(true);expect(opened.locked).toBe(false);
+    expect(record(opened.project)).toEqual(project);
+    const audit=await db.prisma.auditLog.findFirstOrThrow({where:{entityId:String(record(opened.handover).id),action:"handover.reopened"}});
+    expect(record(audit.diff)).toMatchObject({projectId:project.id,projectCode:project.projectCode,reason:reopen.reason});
+    const notices=await db.prisma.notification.findMany({where:{entityId:otherLead,type:"stage",userId:admin}});
+    expect(notices.filter(row=>record(row.payload).event==="handover.reopened")).toHaveLength(1);
+    const order=rows(opened.orders)[0]!;
+    opened=await send(path+"/purchase-orders/"+order.id,"PATCH",{leadVersion:opened.leadVersion,version:order.version,quoteId:otherQuote,poNo:"PO-REOPEN-CORRECTED",poDate:"2026-12-07",amount:"540",currencyCode:"PHP",attachmentId:procurementAttachmentId});
+    expect(record(opened.procurement).generation).toBeNull();
+    await convert(path,opened,409);
+    for(const key of ["po_checked","documents_transferred"])opened=await checkItem(opened,key);
+    opened=await send(path+"/procurement","POST",generationInput(opened),201);
+    const after=await convert(path,opened);
+    expect(after.stageKey).toBe("handed_over");expect(record(after.project).id).toBe(project.id);expect(record(after.project).projectCode).toBe(project.projectCode);
+    expect(await db.prisma.project.count({where:{leadId:otherLead}})).toBe(1);
+    expect(await db.prisma.auditLog.count({where:{entityId:String(record(after.handover).id),action:"handover.completed"}})).toBe(2);
+    expect(rows(after.orders)[0]?.poNo).toBe("PO-REOPEN-CORRECTED");
   },120000);
 });
