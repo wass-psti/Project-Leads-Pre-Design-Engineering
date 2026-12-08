@@ -289,7 +289,7 @@ describe.skipIf(!enabled)("CP-PL-PDE-01H.1 purchase order and handover",()=>{
     secondProjectLead=String(next.id);secondProjectEndpoint="/leads/"+secondProjectLead+"/handover";
     await send("/leads/"+secondProjectLead+"/boq/lines","POST",{version:next.version,...procurementInput},201);
     const line=await db.prisma.boqLine.findFirstOrThrow({where:{leadId:secondProjectLead,archivedAt:null},include:{unit:true}});
-    const quote=await db.prisma.quote.create({data:{leadId:secondProjectLead,quoteNo:"TEST-HO-CONVERT-"+crypto.randomUUID(),status:"ACCEPTED",currencyCode:"PHP",markupPctSnapshot:"35",fxSnapshot:{quoteCurrencyCode:"PHP",baseCurrencyCode:"PHP",calculationDate:"2026-12-07T00:00:00Z",rates:[]},taxRuleSnapshot:{},taxRateSnapshot:"0",subtotal:"540",grandTotal:"540",costTotal:"400",sentAt:new Date(),acceptedAt:new Date(),
+    const quote=await db.prisma.quote.create({data:{leadId:secondProjectLead,quoteNo:"TEST-H3-"+crypto.randomUUID(),status:"ACCEPTED",currencyCode:"PHP",markupPctSnapshot:"35",fxSnapshot:{quoteCurrencyCode:"PHP",baseCurrencyCode:"PHP",calculationDate:"2026-12-07T00:00:00Z",rates:[]},taxRuleSnapshot:{},taxRateSnapshot:"0",subtotal:"540",grandTotal:"540",costTotal:"400",sentAt:new Date(),acceptedAt:new Date(),
       customerSnapshot:{schemaVersion:1,currencyCode:"PHP",minorUnit:2,lines:[{boqLineId:line.id,position:line.position,description:line.description,partNo:line.modelPartNo,quantity:"2",unit:line.unit.code,note:null}]},
       lines:{create:{boqLineId:line.id,description:line.description,quantity:"2",unit:line.unit.code,note:line.note,unitCost:"200",unitPrice:"270",lineTotal:"540"}}}});
     let workspace=await send(secondProjectEndpoint);
@@ -332,6 +332,8 @@ describe.skipIf(!enabled)("CP-PL-PDE-01H.1 purchase order and handover",()=>{
 
   it("FR-N7 denies direct, indirect and scheduled mutations and preserves the issued procurement snapshot",async()=>{
     const path=procurementEndpoint(),before=await send(path),order=rows(before.orders)[0]!;
+    expect(before.stageKey,"Conversion fixture must be completed before lifecycle lock acceptance").toBe("handed_over");
+    expect(before.locked).toBe(true);
     await send(procurementBoq()+"/lines","POST",{version:before.leadVersion,...procurementInput},409);
     await send("/leads/"+otherLead+"/quotes","POST",{leadVersion:before.leadVersion,showNotes:false},409);
     await send(path+"/purchase-orders/"+order.id,"PATCH",{leadVersion:before.leadVersion,version:order.version,quoteId:otherQuote,poNo:"DENIED",poDate:"2026-12-07",amount:"540",currencyCode:"PHP",attachmentId:procurementAttachmentId},409);
@@ -360,6 +362,8 @@ describe.skipIf(!enabled)("CP-PL-PDE-01H.1 purchase order and handover",()=>{
 
   it("AC-R4-3 requires Admin reopening and reason, permits correction and preserves project identity on re-completion",async()=>{
     const path=procurementEndpoint(),before=await send(path),project=record(before.project);
+    expect(before.stageKey,"Conversion fixture must be completed before reopening acceptance").toBe("handed_over");
+    expect(project.id).toBeTruthy();
     const reopen={leadVersion:before.leadVersion,reason:"Disposable correction requested"};
     await send(path+"/reopen","POST",reopen,403,manager);
     await send(path+"/reopen","POST",reopen,403,sales);
